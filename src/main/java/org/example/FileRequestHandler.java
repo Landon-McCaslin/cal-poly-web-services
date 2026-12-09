@@ -2,6 +2,9 @@ package org.example;
 
 /**
  * Handler for client requests to the server for access to file storage
+ *
+ * @author Evan Overman
+ * @version 1.0.0
  */
 public interface FileRequestHandler {
     /**

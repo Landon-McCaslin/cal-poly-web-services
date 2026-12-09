@@ -6,6 +6,12 @@ import java.util.concurrent.Executors;
 
 import com.sun.net.httpserver.HttpServer;
 
+/**
+ * Server end of server-client communication.
+ *
+ * @author Evan Overman
+ * @version 1.0.0
+ */
 public class CommunicatorServer {
     private static final int BACKLOCK = 256;
 
