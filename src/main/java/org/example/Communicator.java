@@ -15,6 +15,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 
+/**
+ * Client end of client-server communication.
+ *
+ * @author Evan Overman
+ * @version 1.0.0
+ */
 public class Communicator {
     private InetSocketAddress peerAddress;
     private HttpClient client;
