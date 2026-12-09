@@ -10,14 +10,18 @@ import com.sun.net.httpserver.HttpServer;
  * Server end of server-client communication.
  *
  * @author Evan Overman
- * @version 1.0.0
+ * @version 2.0.0
  */
 public class CommunicatorServer {
     private static final int BACKLOCK = 256;
 
     private HttpServer server;
 
-    public CommunicatorServer(int port, FileRequestHandler fileHandler) throws IOException {
+    public CommunicatorServer(
+        int port,
+        FileRequestHandler fileHandler,
+        LambdaRequestHandler lambdaHandler
+    ) throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", port), BACKLOCK);
 
         server.createContext("/fileDownload", (exchange) -> {
@@ -35,6 +39,16 @@ public class CommunicatorServer {
             );
 
             exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().close();
+        });
+
+        server.createContext("/runLambda", (exchange) -> {
+            String body = new String(exchange.getRequestBody().readAllBytes());
+            LambdaResult res = lambdaHandler.handleLambda(body);
+            byte[] serial = res.serialize().getBytes();
+            exchange.sendResponseHeaders(200, serial.length);
+            exchange.getResponseBody().write(serial);
+            exchange.getResponseBody().flush();
             exchange.getResponseBody().close();
         });
 

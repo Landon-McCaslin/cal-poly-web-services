@@ -19,7 +19,7 @@ import java.time.Duration;
  * Client end of client-server communication.
  *
  * @author Evan Overman
- * @version 1.0.0
+ * @version 2.0.0
  */
 public class Communicator {
     private InetSocketAddress peerAddress;
@@ -56,6 +56,16 @@ public class Communicator {
      */
     public byte[] downloadFile(String remotePath) throws IOException, InterruptedException {
         return get("/fileDownload/" + remotePath).body();
+    }
+
+    /**
+     * Run a lambda with the given script text.
+     */
+    public LambdaResult runLambda(String scriptText) throws IOException, InterruptedException {
+        HttpResponse<byte[]> res = put("/runLambda", scriptText.getBytes());
+        String text = new String(res.body());
+        LambdaResult lambdaRes = LambdaResult.deserialize(text);
+        return lambdaRes;
     }
 
     /**
