@@ -12,4 +12,3 @@ encryption, and client-server communications with AI integration.
 - Evan Overman
 - Landon McCaslin
 - Marshall Ramsey
-
