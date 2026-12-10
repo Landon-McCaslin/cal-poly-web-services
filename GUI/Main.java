@@ -4,9 +4,10 @@ public class Main {
 
     public static void main(String[] args) {
 
-        TUI tui = new TUI();
+        GUI gui = new GUI();
+        // TUI tui = new TUI();
 
-        tui.run();
+        // tui.run();
 
     }
 }
