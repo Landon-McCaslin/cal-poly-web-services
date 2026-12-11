@@ -24,6 +24,7 @@ public final class GraalLambdaRequestHandler implements LambdaRequestHandler {
     public static final int SUCCESS = 0;
     public static final int SCRIPT_ERROR = 1;
     public static final int RESOURCE_LIMIT = 2;
+    public static final int SANDBOX_ERROR = 3;
 
     private static final String CPU_TIME_LIMIT = "1s";
     private static final String ISOLATE_MEMORY_LIMIT = "256MB";
@@ -55,17 +56,35 @@ public final class GraalLambdaRequestHandler implements LambdaRequestHandler {
             context.eval("js", scriptText);
             return new LambdaResult(SUCCESS, output.toString(StandardCharsets.UTF_8));
         } catch (PolyglotException exception) {
+            if (exception.isInternalError() || exception.isHostException()) {
+                return sandboxFailure(output, exception);
+            }
             int code = exception.isResourceExhausted() ? RESOURCE_LIMIT : SCRIPT_ERROR;
             String message = exception.isResourceExhausted()
-                    ? "Execution limit exceeded."
+                    ? "Execution limit exceeded: " + exception.getMessage()
                     : exception.getMessage();
-            // Guest exception messages can be arbitrarily large, just like output.
-            if (message.length() > MAX_ERROR_CHARACTERS) {
-                message = message.substring(0, MAX_ERROR_CHARACTERS);
-            }
-            String captured = output.toString(StandardCharsets.UTF_8);
-            return new LambdaResult(code,
-                    captured + (captured.isEmpty() || captured.endsWith("\n") ? "" : "\n") + message);
+            return failure(output, code, message);
+        } catch (RuntimeException | LinkageError exception) {
+            return sandboxFailure(output, exception);
         }
+    }
+
+    private static LambdaResult sandboxFailure(ByteArrayOutputStream output, Throwable exception) {
+        System.getLogger(GraalLambdaRequestHandler.class.getName())
+                .log(System.Logger.Level.ERROR, "JavaScript sandbox failed.", exception);
+        return failure(output, SANDBOX_ERROR, "JavaScript sandbox is unavailable. Please try again later.");
+    }
+
+    private static LambdaResult failure(ByteArrayOutputStream output, int code, String message) {
+        // Guest exception messages can be arbitrarily large, just like output.
+        if (message == null) {
+            message = "JavaScript execution failed.";
+        }
+        if (message.length() > MAX_ERROR_CHARACTERS) {
+            message = message.substring(0, MAX_ERROR_CHARACTERS);
+        }
+        String captured = output.toString(StandardCharsets.UTF_8);
+        return new LambdaResult(code,
+                captured + (captured.isEmpty() || captured.endsWith("\n") ? "" : "\n") + message);
     }
 }

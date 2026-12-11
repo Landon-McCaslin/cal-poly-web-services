@@ -52,6 +52,7 @@ class GraalLambdaRequestHandlerTest {
         LambdaResult result = handler.handleLambda("while (true) {}");
 
         assertEquals(GraalLambdaRequestHandler.RESOURCE_LIMIT, result.getReturnCode(), result.getOutput());
+        assertTrue(result.getOutput().contains("CPU time limit"), result.getOutput());
         assertTrue(Duration.ofNanos(System.nanoTime() - start).compareTo(Duration.ofSeconds(20)) < 0);
         assertEquals(GraalLambdaRequestHandler.SUCCESS, handler.handleLambda("print('still running');").getReturnCode());
     }
@@ -72,6 +73,7 @@ class GraalLambdaRequestHandlerTest {
         LambdaResult result = handler.handleLambda("while (true) { print('x'.repeat(1024)); }");
 
         assertEquals(GraalLambdaRequestHandler.RESOURCE_LIMIT, result.getReturnCode(), result.getOutput());
+        assertTrue(result.getOutput().contains("output stream"), result.getOutput());
         assertTrue(result.getOutput().length() < 70_000);
     }
 
@@ -100,5 +102,37 @@ class GraalLambdaRequestHandlerTest {
 
         assertEquals(GraalLambdaRequestHandler.SCRIPT_ERROR, result.getReturnCode());
         assertFalse(result.getOutput().isBlank());
+    }
+
+    @Test
+    void reportsSandboxSetupFailuresWithoutExposingHostDetails() {
+        String property = "polyglot.engine.WarnInterpreterOnly";
+        String previous = System.getProperty(property);
+        try {
+            System.setProperty(property, "invalid");
+
+            LambdaResult result = handler.handleLambda("print('should not execute');");
+
+            assertEquals(GraalLambdaRequestHandler.SANDBOX_ERROR, result.getReturnCode());
+            assertEquals("JavaScript sandbox is unavailable. Please try again later.", result.getOutput());
+        } finally {
+            if (previous == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previous);
+            }
+        }
+        assertEquals(GraalLambdaRequestHandler.SUCCESS, handler.handleLambda("print('recovered');").getReturnCode());
+    }
+
+    @Test
+    void resultsSurviveSerializationWithTheirCodeAndOutput() {
+        for (String source : new String[] {"", "print('first'); print('second');", "throw new Error('broken');"}) {
+            LambdaResult original = handler.handleLambda(source);
+            LambdaResult restored = LambdaResult.deserialize(original.serialize());
+
+            assertEquals(original.getReturnCode(), restored.getReturnCode());
+            assertEquals(original.getOutput(), restored.getOutput());
+        }
     }
 }
