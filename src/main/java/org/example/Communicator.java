@@ -1,6 +1,7 @@
 package org.example;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
@@ -13,6 +14,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
@@ -47,7 +49,7 @@ public class Communicator {
      */
     public void uploadFile(String localPath, String remotePath) throws IOException, InterruptedException {
         byte[] contents = Files.readAllBytes(Path.of(localPath));
-        put("/fileUpload/" + remotePath, contents);
+        put("/fileUpload/" + remotePath, contents, null);
     }
 
     /**
@@ -62,10 +64,24 @@ public class Communicator {
      * Run a lambda with the given script text.
      */
     public LambdaResult runLambda(String scriptText) throws IOException, InterruptedException {
-        HttpResponse<byte[]> res = put("/runLambda", scriptText.getBytes());
-        String text = new String(res.body());
-        LambdaResult lambdaRes = LambdaResult.deserialize(text);
-        return lambdaRes;
+        return runLambda(null, scriptText);
+    }
+
+    /** Submit a named JavaScript snippet for validation and immediate execution. */
+    public LambdaResult runLambda(String filename, String scriptText) throws IOException, InterruptedException {
+        HttpResponse<byte[]> res = put("/runLambda", scriptText.getBytes(StandardCharsets.UTF_8), filename);
+        return LambdaResult.deserialize(new String(res.body(), StandardCharsets.UTF_8));
+    }
+
+    /** Read and submit a local JavaScript file without loading an unbounded file. */
+    public LambdaResult runLambdaFile(Path localPath) throws IOException, InterruptedException {
+        try (InputStream input = Files.newInputStream(localPath)) {
+            byte[] source = input.readNBytes(SnippetValidator.MAX_SOURCE_BYTES + 1);
+            if (source.length > SnippetValidator.MAX_SOURCE_BYTES) {
+                return new LambdaResult(SnippetValidator.INVALID_SNIPPET, SnippetValidator.SIZE_ERROR);
+            }
+            return runLambda(localPath.getFileName().toString(), new String(source, StandardCharsets.UTF_8));
+        }
     }
 
     /**
@@ -87,15 +103,17 @@ public class Communicator {
      * Put textual data to the given path. You can probably ignore the return
      * value of this method.
      */
-    private HttpResponse<byte[]> put(String path, byte[] content) throws IOException, InterruptedException {
+    private HttpResponse<byte[]> put(String path, byte[] content, String filename) throws IOException, InterruptedException {
         String totalPath = "http://" + peerAddress.getHostName() + ":" + peerAddress.getPort() + path;
 
-        HttpRequest req = HttpRequest.newBuilder()
+        HttpRequest.Builder req = HttpRequest.newBuilder()
             .version(Version.HTTP_1_1)
             .PUT(BodyPublishers.ofByteArray(content))
-            .uri(URI.create(totalPath))
-            .build();
+            .uri(URI.create(totalPath));
+        if (filename != null) {
+            req.header("X-Script-Filename", filename);
+        }
 
-        return client.send(req, BodyHandlers.ofByteArray());
+        return client.send(req.build(), BodyHandlers.ofByteArray());
     }
 }
