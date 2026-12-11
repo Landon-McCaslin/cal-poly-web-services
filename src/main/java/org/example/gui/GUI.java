@@ -8,12 +8,27 @@ import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.Font;
+import java.awt.BorderLayout;
 
 
 public class GUI extends JFrame implements ActionListener {
 
     Switchboard swithcboard = new Switchboard();
 
+    // ------ MISC
+    Font DEFAULT_FONT = new Font("Roboto Mono", Font.PLAIN, 16);
+
+    Color ACCENT_COLOR = Color.WHITE;
+    Color BACKGROUND_COLOR = Color.BLACK;
+    Color BAD_COLOR = Color.RED;
+    Color GOOD_COLOR = Color.GREEN;
+
+    Border DEFAULT_BORDER = BorderFactory.createLineBorder(ACCENT_COLOR);
+    //
+
+
+    // ------ MENU BAR
+    Dimension MENU_BAR_SIZE = new Dimension(500, 100);
     JMenuBar menuBar;
 
     JMenu fileMenu;
@@ -28,17 +43,21 @@ public class GUI extends JFrame implements ActionListener {
 
     JMenu lambdaMenu;
     JMenuItem runItem;
+    // ---------
 
-    Font DEFAULT_FONT = new Font("Roboto Mono", Font.BOLD, 16);
-    Color ACCENT_COLOR = Color.WHITE;
-    Color BACKGROUND_COLOR = Color.BLACK;
-    Border DEFAULT_BORDER = BorderFactory.createLineBorder(ACCENT_COLOR);
+    // ------ TITLE PANEL
+    Font TITLE_FONT = new Font("Roboto Mono", Font.ITALIC, 30);
+    Dimension TITLE_PANEL_SIZE = new Dimension(400, 50);
 
-    Dimension MENU_BAR_SIZE = new Dimension(500, 100);
+    JPanel titlePanel;
+    // --------
+
+
     
     public GUI(){
 
         setUpBackground(this);
+        setUpTitlePanel(this);
         setUpMenuBar(this);
         this.setVisible(true);
 
@@ -119,6 +138,23 @@ public class GUI extends JFrame implements ActionListener {
 
 
 
+    }
+
+    private void setUpTitlePanel(JFrame frame) {
+        titlePanel = new JPanel();
+
+        JLabel titleLabel = new JLabel("Cal Poly Web Services", SwingConstants.CENTER);
+        titleLabel.setForeground(ACCENT_COLOR);
+        titleLabel.setFont(TITLE_FONT);
+
+
+        titlePanel.setLayout(new BorderLayout());
+        titlePanel.setPreferredSize(TITLE_PANEL_SIZE);
+        titlePanel.setBackground(BACKGROUND_COLOR);
+        titlePanel.setBorder(DEFAULT_BORDER);
+        titlePanel.add(titleLabel, BorderLayout.CENTER);
+
+        frame.add(titlePanel);
     }
 
     @Override
