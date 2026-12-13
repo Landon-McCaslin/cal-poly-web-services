@@ -12,3 +12,148 @@ encryption, and client-server communications with AI integration.
 - Evan Overman
 - Landon McCaslin
 - Marshall Ramsey
+
+## File transfers
+
+Requires Java 21+, Maven, and MySQL 8.0+. Files are stored on disk; MySQL stores
+access logs and optional per-file permissions. The existing endpoints remain:
+
+- `PUT /fileUpload/<relative-path>` uploads or replaces a file.
+- `GET /fileDownload/<relative-path>` returns the exact file bytes.
+
+Nested paths, binary files, and empty files are supported. Missing files return
+404, denied access returns 403, and oversized files return 413. The Java client
+throws `IOException` for failed transfers and correctly escapes filenames.
+
+### Start a local database with Podman
+
+```sh
+podman machine start
+podman run -d --name cpws-mysql \
+  -p 127.0.0.1:3306:3306 \
+  -e MYSQL_ROOT_PASSWORD=local-root-password \
+  -e MYSQL_DATABASE=cpws \
+  -e MYSQL_USER=cpws \
+  -e MYSQL_PASSWORD=local-cpws-password \
+  -v cpws-mysql-data:/var/lib/mysql \
+  docker.io/library/mysql:8.4
+```
+
+These example passwords are for local development. Wait for MySQL to report
+`ready for connections` in `podman logs cpws-mysql`. For an existing MySQL server,
+create a database and application user instead. The application creates its two
+tables on startup using `src/main/resources/db/schema.sql`; the user needs
+`CREATE`, `SELECT`, `INSERT`, and `UPDATE` privileges on the database.
+
+### Build and run
+
+```sh
+mvn package
+export CPWS_DB_URL='jdbc:mysql://localhost:3306/cpws'
+export CPWS_DB_USER=cpws
+export CPWS_DB_PASSWORD=local-cpws-password
+java -jar target/cpws-1.0-SNAPSHOT.jar server
+```
+
+Run transfers in another terminal:
+
+```sh
+java -jar target/cpws-1.0-SNAPSHOT.jar upload ./example.txt documents/example.txt
+java -jar target/cpws-1.0-SNAPSHOT.jar download documents/example.txt ./downloaded.txt
+
+# The same requests work without the Java client:
+curl --fail --upload-file ./example.txt http://localhost:8080/fileUpload/documents/example.txt
+curl --fail --output ./downloaded.txt http://localhost:8080/fileDownload/documents/example.txt
+```
+
+Downloads overwrite the supplied local file after a successful response; its
+parent directory must already exist. The CLI uses the existing `Communicator`
+and `FileRequestHandler` flow. The separate GUI/TUI remains a placeholder.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `CPWS_DB_URL` | `jdbc:mysql://localhost:3306/cpws` | Server's database |
+| `CPWS_DB_USER` | `cpws` | Database username |
+| `CPWS_DB_PASSWORD` | Required | Database password |
+| `CPWS_STORAGE_DIR` | `storage` | Directory containing uploaded files |
+| `CPWS_BIND_ADDRESS` | `localhost` | Server listen address |
+| `CPWS_HOST` | `localhost` | Client's server address |
+| `CPWS_PORT` | `8080` | Server and client port |
+| `CPWS_MAX_FILE_BYTES` | `10485760` (10 MiB) | Upload and download limit |
+| `CPWS_REQUIRE_AUTH` | `false` | Require per-file permissions |
+| `CPWS_TOKEN` | Unset | Client's bearer token |
+
+This is a bounded, in-memory transfer implementation. Use a server-managed
+storage directory; other local processes must not modify its contents while the
+server is running. Path traversal and symbolic links are rejected. Uploads are
+published with an atomic rename, so readers see a complete file. The default
+listen address is local-only. For remote use, configure the bind address and put
+HTTPS in front of the server before sending bearer tokens over a network.
+
+### Optional authorization
+
+By default, requests are logged and allowed without a token. Set
+`CPWS_REQUIRE_AUTH=true` before starting the server to require an exact filename
+and token grant for each upload or download. No grant means denied access.
+Permissions can be changed in MySQL without restarting the server.
+With authorization enabled, paths must use NFC-normalized Unicode and match the
+stored filename's capitalization exactly, including parent directories. This
+keeps distinct permission names from aliasing the same file on macOS.
+
+Generate a random token (`openssl rand -hex 32`) and give its value to the client
+as `CPWS_TOKEN`. Store only its SHA-256 hash in MySQL. For example, in a MySQL
+session using your actual token:
+
+```sql
+INSERT INTO file_access_permissions
+    (file_path, token_hash, can_upload, can_download)
+VALUES ('documents/example.txt', SHA2('replace-with-your-random-token', 256), TRUE, TRUE);
+```
+
+A token can have many rows, each granting access to one relative path. Set
+`can_upload=FALSE` for read-only access or delete its row to revoke access. HTTP
+clients send `Authorization: Bearer <token>`. Raw tokens are never stored in the
+application's access logs.
+
+### Access logs
+
+```sql
+SELECT file_path, operation, remote_address, status_code, byte_count,
+       started_at, completed_at
+FROM file_access_log
+ORDER BY id DESC
+LIMIT 50;
+```
+
+Each request reaching the storage handler creates a durable pending row before
+checking permissions or accessing files, then records its outcome. Denied,
+missing, invalid-path, and storage failures are included. HTTP-level rejections
+such as wrong methods, malformed headers, and oversized request bodies do not
+reach storage and are not recorded in this table. Download success records that
+the server read the file, not that the client received every byte.
+
+If MySQL is unavailable, transfers fail with 503. A failure creating the pending
+record prevents file access. If the final database update fails after an upload
+was saved, the upload can exist despite the 503 response; the pending record
+keeps evidence of that attempt. Disk and database changes are not one transaction.
+
+### Tests
+
+```sh
+mvn test
+```
+
+This runs disk storage and real HTTP tests. To include the MySQL tests, point the
+following variables at a development/test database (the test user also needs
+`DELETE` privileges):
+
+```sh
+export CPWS_TEST_DB_URL='jdbc:mysql://localhost:3306/cpws'
+export CPWS_TEST_DB_USER=cpws
+export CPWS_TEST_DB_PASSWORD=local-cpws-password
+mvn test
+```
+
+The MySQL tests verify audit persistence, permission checks, and an authenticated
+HTTP upload/download roundtrip. Test rows use unique path prefixes and are
+removed afterward. Without `CPWS_TEST_DB_URL`, those three tests are skipped.
