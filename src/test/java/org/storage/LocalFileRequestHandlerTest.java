@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -207,6 +208,45 @@ class LocalFileRequestHandlerTest {
         assertStatus(413, () -> handler.handleDownloadRequest("large"));
         assertEquals(413, store.entries.get(1).status);
         assertEquals(413, store.entries.get(3).status);
+    }
+
+    @Test
+    void encryptedFilesRequireThePasswordAlongsidePermissionsAndAuthenticateTheirBytes() throws Exception {
+        LocalFileRequestHandler handler = handler(true, 4);
+        var context = FileRequestContext.ANONYMOUS;
+        char[] password = "encryption password".toCharArray();
+        char[] wrong = "wrong password".toCharArray();
+        byte[] contents = {1, 2, 3, 4};
+        Path file = temporary.resolve("storage/protected");
+        Files.write(file, contents);
+        assertArrayEquals(contents, handler.handleDownloadRequest("protected"));
+        handler.handleUploadRequest("protected", contents, context, password);
+        byte[] ciphertext = Files.readAllBytes(file);
+        assertEquals(contents.length + FileEncryption.TAG_BYTES, ciphertext.length);
+        assertEquals(contents.length, store.entries.getLast().bytes);
+
+        assertStatus(403, () -> handler.handleDownloadRequest("protected"));
+        assertStatus(403, () -> handler.handleDownloadRequest("protected", context, wrong));
+        assertStatus(403, () -> handler.handleUploadRequest("protected", new byte[0]));
+        assertStatus(403, () -> handler.handleUploadRequest("protected", new byte[0], context, wrong));
+        assertArrayEquals(ciphertext, Files.readAllBytes(file));
+
+        store.allowed = false;
+        assertStatus(403, () -> handler.handleDownloadRequest("protected", context, password));
+        assertStatus(403, () -> handler.handleUploadRequest("protected", new byte[0], context, password));
+        store.allowed = true;
+
+        LocalFileRequestHandler restarted = handler(true, 4);
+        assertArrayEquals(contents, restarted.handleDownloadRequest("protected", context, password));
+        assertEquals(contents.length, store.entries.getLast().bytes);
+        restarted.handleUploadRequest("protected", contents, context, password);
+        assertFalse(Arrays.equals(ciphertext, Files.readAllBytes(file)));
+
+        ciphertext = Files.readAllBytes(file);
+        ciphertext[0] ^= 1;
+        Files.write(file, ciphertext);
+        assertStatus(500, () -> restarted.handleDownloadRequest("protected", context, password));
+        assertEquals(0, store.entries.getLast().bytes);
     }
 
     private void assertStatus(int status, IoAction action) {

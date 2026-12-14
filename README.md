@@ -15,7 +15,7 @@ encryption, and client-server communications with AI integration.
 
 ## File transfers
 
-Requires Java 21+, Maven, and MySQL 8.0+. Files are stored on disk; MySQL stores
+Requires JDK 25, Maven, and MySQL 8.0+. Files are stored on disk. MySQL stores
 access logs and optional per-file permissions. The existing endpoints remain:
 
 - `PUT /fileUpload/<relative-path>` uploads or replaces a file.
@@ -55,6 +55,10 @@ export CPWS_DB_PASSWORD=local-cpws-password
 java -jar target/cpws-1.0-SNAPSHOT.jar server
 ```
 
+Maven discovers an installed JDK 25 for compilation, tests, and
+`mvn compile exec:exec`, which starts the server. When running the JAR directly,
+use the Java 25 executable.
+
 Run transfers in another terminal:
 
 ```sh
@@ -82,13 +86,45 @@ and `FileRequestHandler` flow. The separate GUI/TUI remains a placeholder.
 | `CPWS_MAX_FILE_BYTES` | `10485760` (10 MiB) | Upload and download limit |
 | `CPWS_REQUIRE_AUTH` | `false` | Require per-file permissions |
 | `CPWS_TOKEN` | Unset | Client's bearer token |
+| `CPWS_FILE_PASSWORD` | Unset | Client's password for an encrypted file |
+| `CPWS_HTTPS` | `false` | Connect the client to an HTTPS endpoint |
 
 This is a bounded, in-memory transfer implementation. Use a server-managed
 storage directory; other local processes must not modify its contents while the
 server is running. Path traversal and symbolic links are rejected. Uploads are
 published with an atomic rename, so readers see a complete file. The default
 listen address is local-only. For remote use, configure the bind address and put
-HTTPS in front of the server before sending bearer tokens over a network.
+HTTPS in front of the server before sending bearer tokens or file passwords over
+a network. Set `CPWS_HTTPS=true` and point `CPWS_HOST` and `CPWS_PORT` at that endpoint.
+
+### Optional server-side encryption
+
+Set `CPWS_FILE_PASSWORD` on the client to encrypt an upload. Use the same
+password to download or replace that file. Missing or incorrect passwords
+return 403. If bearer-token authorization is enabled, both the password and the
+appropriate grant are required. Uploads without a file password are stored as
+uploaded. Supplying a password when replacing a plaintext file enables encryption.
+
+```sh
+# Enter the file password without displaying it or putting it in shell history.
+read -r -s CPWS_FILE_PASSWORD
+export CPWS_FILE_PASSWORD
+java -jar target/cpws-1.0-SNAPSHOT.jar upload ./example.txt documents/example.txt
+java -jar target/cpws-1.0-SNAPSHOT.jar download documents/example.txt ./downloaded.txt
+unset CPWS_FILE_PASSWORD
+```
+
+HTTP clients send `X-CPWS-File-Password` with the unpadded base64url encoding of
+the password's UTF-8 bytes (1 to 1024 bytes). Keep this header out of proxy logs.
+The server uses salted PBKDF2-HMAC-SHA-256 and HKDF-SHA-256 to derive separate
+keys for AES-256-GCM and HMAC password verification. Each encrypted upload
+gets a fresh salt and nonce. The transfer limit and audit byte counts refer to
+the original file bytes.
+
+Encrypted storage requires filesystem support for user extended attributes.
+Preserve them in backups and restores because they contain the salt, nonce
+and password verifier required to recover the file. Keep a copy of the file
+password because there is no server-side password recovery.
 
 ### Optional authorization
 

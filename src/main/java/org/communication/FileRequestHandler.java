@@ -1,6 +1,7 @@
 package org.communication;
 
 import org.storage.FileRequestContext;
+import org.storage.FileTransferException;
 
 import java.io.IOException;
 
@@ -28,5 +29,21 @@ public interface FileRequestHandler {
 
     default void handleUploadRequest(String path, byte[] contents, FileRequestContext context) throws IOException {
         handleUploadRequest(path, contents);
+    }
+
+    /** The caller owns the password buffer and clears it after the request. */
+    default byte[] handleDownloadRequest(String path, FileRequestContext context, char[] password) throws IOException {
+        if (password != null) {
+            throw new FileTransferException(501, "File encryption is unavailable.");
+        }
+        return handleDownloadRequest(path, context);
+    }
+
+    default void handleUploadRequest(String path, byte[] contents, FileRequestContext context, char[] password)
+            throws IOException {
+        if (password != null) {
+            throw new FileTransferException(501, "File encryption is unavailable.");
+        }
+        handleUploadRequest(path, contents, context);
     }
 }

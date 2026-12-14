@@ -31,13 +31,19 @@ public class Main {
             System.out.printf("File server listening on %s:%d; storage=%s; authorization=%s%n",
                 bindAddress, server.getPort(), storage.toAbsolutePath(), auth);
         } else if ((command.equals("upload") || command.equals("download")) && args.length == 3) {
+            String https = env("CPWS_HTTPS", "false");
+            if (!https.equalsIgnoreCase("true") && !https.equalsIgnoreCase("false")) {
+                throw new IllegalArgumentException("CPWS_HTTPS must be true or false");
+            }
             try (Communicator client = new Communicator(env("CPWS_HOST", "localhost"),
-                    Integer.parseInt(env("CPWS_PORT", "8080")), System.getenv("CPWS_TOKEN"))) {
+                    Integer.parseInt(env("CPWS_PORT", "8080")), System.getenv("CPWS_TOKEN"),
+                    Boolean.parseBoolean(https))) {
+                String filePassword = System.getenv("CPWS_FILE_PASSWORD");
                 if (command.equals("upload")) {
-                    client.uploadFile(args[1], args[2]);
+                    client.uploadFile(args[1], args[2], filePassword);
                     System.out.println("Uploaded " + args[1] + " to " + args[2]);
                 } else {
-                    byte[] contents = client.downloadFile(args[1]);
+                    byte[] contents = client.downloadFile(args[1], filePassword);
                     Files.write(Path.of(args[2]), contents);
                     System.out.println("Downloaded " + args[1] + " to " + args[2]);
                 }

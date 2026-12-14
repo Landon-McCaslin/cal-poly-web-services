@@ -10,6 +10,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,6 +49,7 @@ public class CommunicatorServer implements AutoCloseable {
         try (exchange) {
             byte[] response;
             int status = 200;
+            char[] password = null;
             try {
                 String prefix = upload ? "/fileUpload/" : "/fileDownload/";
                 String requestPath = exchange.getRequestURI().getPath();
@@ -64,6 +66,7 @@ public class CommunicatorServer implements AutoCloseable {
                     throw new FileTransferException(400, "A file path is required");
                 }
                 FileRequestContext context = requestContext(exchange);
+                password = FilePasswordHeader.decode(exchange.getRequestHeaders().get(FilePasswordHeader.NAME));
                 if (upload) {
                     String contentLength = exchange.getRequestHeaders().getFirst("Content-Length");
                     if (contentLength != null) {
@@ -83,10 +86,10 @@ public class CommunicatorServer implements AutoCloseable {
                     if (contents.length > maxBytes) {
                         throw new FileTransferException(413, "File exceeds the size limit");
                     }
-                    handler.handleUploadRequest(path, contents, context);
+                    handler.handleUploadRequest(path, contents, context, password);
                     response = new byte[0];
                 } else {
-                    response = handler.handleDownloadRequest(path, context);
+                    response = handler.handleDownloadRequest(path, context, password);
                 }
                 exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
             } catch (FileTransferException e) {
@@ -97,7 +100,12 @@ public class CommunicatorServer implements AutoCloseable {
                 status = 500;
                 response = "File transfer failed".getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+            } finally {
+                if (password != null) {
+                    Arrays.fill(password, '\0');
+                }
             }
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.sendResponseHeaders(status, response.length == 0 ? -1 : response.length);
             if (response.length != 0) {

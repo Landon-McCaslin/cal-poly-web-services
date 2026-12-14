@@ -2,6 +2,7 @@ package org.storage;
 
 import org.communication.FileRequestHandler;
 
+import javax.crypto.Cipher;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -10,6 +11,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.text.Normalizer;
 import java.util.Objects;
@@ -41,7 +43,12 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
 
     @Override
     public byte[] handleDownloadRequest(String path, FileRequestContext context) throws IOException {
-        return transfer(path, null, false, context);
+        return handleDownloadRequest(path, context, null);
+    }
+
+    @Override
+    public byte[] handleDownloadRequest(String path, FileRequestContext context, char[] password) throws IOException {
+        return transfer(path, null, false, context, password);
     }
 
     @Override
@@ -51,10 +58,16 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
 
     @Override
     public void handleUploadRequest(String path, byte[] contents, FileRequestContext context) throws IOException {
-        transfer(path, contents, true, context);
+        handleUploadRequest(path, contents, context, null);
     }
 
-    private byte[] transfer(String path, byte[] contents, boolean upload, FileRequestContext context)
+    @Override
+    public void handleUploadRequest(String path, byte[] contents, FileRequestContext context, char[] password)
+            throws IOException {
+        transfer(path, contents, true, context, password);
+    }
+
+    private byte[] transfer(String path, byte[] contents, boolean upload, FileRequestContext context, char[] password)
             throws IOException {
         String operation = upload ? "UPLOAD" : "DOWNLOAD";
         long requestId;
@@ -72,6 +85,9 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
             if (authorizationRequired && !accessStore.isAllowed(path, operation, context)) {
                 throw new FileTransferException(403, "File access denied.");
             }
+            if (password != null && password.length == 0) {
+                throw new FileTransferException(400, "File password must be nonempty.");
+            }
             // Keep filename checks and writes together: case-insensitive filesystems
             // must not let simultaneous uploads create two logical names for one file.
             synchronized (storageLock) {
@@ -80,10 +96,10 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
                         throw new FileTransferException(400, "An upload body is required.");
                     }
                     checkSize(contents.length);
-                    writeFile(relative, contents);
+                    writeFile(relative, contents, password);
                     byteCount = contents.length;
                 } else {
-                    result = readFile(relative);
+                    result = readFile(relative, password);
                     byteCount = result.length;
                 }
             }
@@ -137,28 +153,43 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
         }
     }
 
-    private byte[] readFile(Path relative) throws IOException {
+    private byte[] readFile(Path relative, char[] password) throws IOException {
         Path file = resolveFile(relative, false);
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new FileTransferException(404, "File not found.");
         }
         requireRegularFile(file);
-        checkSize(Files.size(file));
+        FileEncryption encryption = FileEncryption.read(file);
+        Cipher decryptor = encryption == null ? null : encryption.decryptor(password);
+        int limit = decryptor == null ? maxFileBytes : (int) Math.min(
+            (long) maxFileBytes + FileEncryption.TAG_BYTES, Integer.MAX_VALUE - 1);
+        checkSize(Files.size(file), limit);
         try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes(maxFileBytes + 1);
-            checkSize(bytes.length);
-            return bytes;
+            byte[] bytes = input.readNBytes(limit + 1);
+            checkSize(bytes.length, limit);
+            return decryptor == null ? bytes : decryptor.doFinal(bytes);
+        } catch (GeneralSecurityException e) {
+            throw new IOException("Encrypted file failed authentication.", e);
         }
     }
 
-    private void writeFile(Path relative, byte[] contents) throws IOException {
+    private void writeFile(Path relative, byte[] contents, char[] password) throws IOException {
         Path file = resolveFile(relative, true);
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             requireRegularFile(file);
+            FileEncryption encryption = FileEncryption.read(file);
+            if (encryption != null) {
+                encryption.authorizeReplacement(password);
+            }
         }
         Path temporary = Files.createTempFile(file.getParent(), ".upload-", ".tmp");
         try {
-            Files.write(temporary, contents);
+            if (password == null) {
+                Files.write(temporary, contents);
+            } else {
+                checkSize(contents.length, Integer.MAX_VALUE - 1 - FileEncryption.TAG_BYTES);
+                FileEncryption.write(temporary, contents, password);
+            }
             // Recheck the path immediately before publishing the complete upload.
             resolveFile(relative, false);
             Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -221,7 +252,11 @@ public final class LocalFileRequestHandler implements FileRequestHandler {
     }
 
     private void checkSize(long size) throws FileTransferException {
-        if (size > maxFileBytes) {
+        checkSize(size, maxFileBytes);
+    }
+
+    private static void checkSize(long size, int limit) throws FileTransferException {
+        if (size > limit) {
             throw new FileTransferException(413, "File exceeds the configured size limit.");
         }
     }
