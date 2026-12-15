@@ -6,10 +6,11 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 
-/** Client for the existing file upload and download endpoints. */
+/** Client for file transfers and JavaScript execution. */
 public class Communicator implements AutoCloseable {
     private final String peer;
     private final int port;
@@ -62,6 +63,23 @@ public class Communicator implements AutoCloseable {
             HttpResponse.BodyHandlers.ofByteArray());
         requireSuccess(response);
         return response.body();
+    }
+
+    /** Submit JavaScript source and return its console output or failure result. */
+    public LambdaResult runLambda(String source) throws IOException, InterruptedException {
+        if (source == null) {
+            return new LambdaResult(SnippetValidator.INVALID_SNIPPET, "JavaScript source must not be empty.");
+        }
+        HttpRequest request = request("/", "runLambda", null)
+            .header("Content-Type", "text/plain; charset=utf-8")
+            .PUT(HttpRequest.BodyPublishers.ofString(source, StandardCharsets.UTF_8))
+            .build();
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        try {
+            return LambdaResult.deserialize(new String(response.body(), StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid lambda response (HTTP " + response.statusCode() + ")", e);
+        }
     }
 
     private HttpRequest.Builder request(String prefix, String remotePath, String password) throws IOException {

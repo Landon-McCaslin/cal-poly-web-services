@@ -15,7 +15,7 @@ import java.util.HexFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** HTTP transport for the existing file request handler. */
+/** HTTP transport for file transfers and JavaScript execution. */
 public class CommunicatorServer implements AutoCloseable {
     public static final long DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
     private final HttpServer server;
@@ -27,6 +27,11 @@ public class CommunicatorServer implements AutoCloseable {
 
     public CommunicatorServer(String bindAddress, int port, FileRequestHandler fileHandler,
                               long maxUploadBytes) throws IOException {
+        this(bindAddress, port, fileHandler, maxUploadBytes, new GraalLambdaRequestHandler());
+    }
+
+    public CommunicatorServer(String bindAddress, int port, FileRequestHandler fileHandler,
+                              long maxUploadBytes, LambdaRequestHandler lambdaHandler) throws IOException {
         if (maxUploadBytes < 0 || maxUploadBytes >= Integer.MAX_VALUE) {
             throw new IllegalArgumentException("File size limit must be between 0 and 2147483646 bytes");
         }
@@ -36,12 +41,49 @@ public class CommunicatorServer implements AutoCloseable {
             handle(exchange, fileHandler, false, (int) maxUploadBytes));
         server.createContext("/fileUpload", exchange ->
             handle(exchange, fileHandler, true, (int) maxUploadBytes));
+        server.createContext("/runLambda", exchange -> handleLambda(exchange, lambdaHandler));
         server.setExecutor(executor);
         server.start();
     }
 
     public int getPort() {
         return server.getAddress().getPort();
+    }
+
+    private void handleLambda(HttpExchange exchange, LambdaRequestHandler handler) throws IOException {
+        try (exchange) {
+            int status = 200;
+            LambdaResult result;
+            if (!exchange.getRequestURI().getPath().equals("/runLambda")) {
+                status = 404;
+                result = new LambdaResult(SnippetValidator.INVALID_SNIPPET, "Unknown lambda endpoint.");
+            } else if (!exchange.getRequestMethod().equals("PUT")) {
+                status = 405;
+                exchange.getResponseHeaders().set("Allow", "PUT");
+                result = new LambdaResult(SnippetValidator.INVALID_SNIPPET, "Use PUT to submit JavaScript.");
+            } else {
+                byte[] body = exchange.getRequestBody().readNBytes(SnippetValidator.MAX_SOURCE_BYTES + 1);
+                if (body.length > SnippetValidator.MAX_SOURCE_BYTES) {
+                    status = 413;
+                    result = new LambdaResult(SnippetValidator.INVALID_SNIPPET, SnippetValidator.SIZE_ERROR);
+                } else {
+                    String source = new String(body, StandardCharsets.UTF_8);
+                    String error = SnippetValidator.validate(source);
+                    if (error != null) {
+                        status = 400;
+                        result = new LambdaResult(SnippetValidator.INVALID_SNIPPET, error);
+                    } else {
+                        result = handler.handleLambda(source);
+                    }
+                }
+            }
+            byte[] response = result.serialize().getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            exchange.sendResponseHeaders(status, response.length);
+            exchange.getResponseBody().write(response);
+        }
     }
 
     private void handle(HttpExchange exchange, FileRequestHandler handler, boolean upload, int maxBytes)

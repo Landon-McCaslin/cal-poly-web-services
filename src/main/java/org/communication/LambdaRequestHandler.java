@@ -1,4 +1,4 @@
-package org.example;
+package org.communication;
 
 /**
  * Handler for client requests to the server for running lambdas.

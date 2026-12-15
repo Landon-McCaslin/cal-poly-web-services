@@ -193,3 +193,38 @@ mvn test
 The MySQL tests verify audit persistence, permission checks, and an authenticated
 HTTP upload/download roundtrip. Test rows use unique path prefixes and are
 removed afterward. Without `CPWS_TEST_DB_URL`, those three tests are skipped.
+
+## JavaScript execution
+
+`Communicator.runLambda(source)` submits UTF-8 JavaScript to `PUT /runLambda`
+and returns a `LambdaResult` containing console output (stdout and stderr) and
+an execution code:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | JavaScript syntax/runtime error or denied access |
+| 2 | Resource limit exceeded; the message identifies the limit |
+| 3 | Sandbox failure; details are logged on the server |
+| 4 | Invalid snippet: blank source or source exceeding 64 KiB |
+
+The server validates source before execution. It reads at most 65,537 body bytes
+to enforce the 64 KiB (65,536 UTF-8 byte) limit, including for chunked requests.
+Validation failures return HTTP 400 or 413 with a serialized failure result;
+the Java client returns that result so callers can display the message.
+
+Output produced before a script fails is preserved. Each request gets its own
+GraalVM sandbox, with a one-second CPU time limit and bounded memory/output.
+Scripts cannot access Java host classes, files, networks, or processes.
+Fatal JVM/native crashes are outside this in-process sandbox's protection.
+Submitting a snippet executes it immediately; it does not store the source.
+
+The lambda endpoint uses the same server, host, port and optional HTTPS settings
+as file transfers. Storage permissions and file passwords apply to the file
+endpoints; the lambda endpoint does not use file permissions. Keep the server
+local or behind appropriate access controls for remote deployment.
+
+Use Java 25 and run `mvn test`. JavaScript unit and real HTTP tests run without
+MySQL. When launching on a class path, include
+`--enable-native-access=ALL-UNNAMED` in the Java VM options; the packaged JAR
+already declares native access in its manifest.
