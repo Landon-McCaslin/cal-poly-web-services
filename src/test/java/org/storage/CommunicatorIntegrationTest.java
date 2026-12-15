@@ -175,6 +175,49 @@ class CommunicatorIntegrationTest {
     }
 
     @Test
+    void rejectsInvalidFilePasswordHeadersBeforeCallingTheHandler() throws Exception {
+        for (String password : new String[]{"=", "_w", "a".repeat(1367)}) {
+            HttpRequest request = HttpRequest.newBuilder(uri("/fileDownload/private"))
+                    .header("X-CPWS-File-Password", password).GET().build();
+            assertEquals(400, http.send(request, HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+        }
+        HttpRequest duplicate = HttpRequest.newBuilder(uri("/fileDownload/private"))
+                .header("X-CPWS-File-Password", "YQ").header("X-CPWS-File-Password", "Yg").GET().build();
+        assertEquals(400, http.send(duplicate, HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+        assertEquals(0, handler.requests.get());
+    }
+
+    @Test
+    void clientOptsIntoEncryptionAndCanRetrieveAnEncryptedEmptyFile() throws Exception {
+        FileAccessStore store = new FileAccessStore() {
+            @Override
+            public boolean isAllowed(String path, String operation, FileRequestContext context) {
+                return false;
+            }
+
+            @Override
+            public long beginAccess(String path, String operation, FileRequestContext context) {
+                return 1;
+            }
+
+            @Override
+            public void finishAccess(long requestId, int statusCode, long byteCount) {}
+        };
+        Path root = temporaryDirectory.resolve("storage");
+        LocalFileRequestHandler storage = new LocalFileRequestHandler(root, store, false, 16);
+        try (var encryptedServer = new CommunicatorServer("127.0.0.1", 0, storage, 16);
+             var client = new Communicator("127.0.0.1", encryptedServer.getPort())) {
+            Path local = Files.createFile(temporaryDirectory.resolve("empty"));
+            String password = "Päss 雪 🔑";
+            client.uploadFile(local.toString(), "notes/empty file", password);
+            assertTrue(Files.size(root.resolve("notes/empty file")) > 0);
+            IOException denied = assertThrows(IOException.class, () -> client.downloadFile("notes/empty file"));
+            assertTrue(denied.getMessage().contains("403"));
+            assertArrayEquals(new byte[0], client.downloadFile("notes/empty file", password));
+        }
+    }
+
+    @Test
     void mapsHandlerFailuresWithoutExposingInternalDetails() throws Exception {
         handler.failure = new FileTransferException(503, "Access database unavailable");
         assertEquals(503, send("/fileDownload/file", "GET",
