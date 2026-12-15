@@ -208,6 +208,18 @@ an execution code:
 | 3 | Sandbox failure; details are logged on the server |
 | 4 | Invalid snippet: blank source or source exceeding 64 KiB |
 
+After starting the server, submit a local script with the CLI:
+
+```sh
+printf "console.log('Hello, world');\n" > hello.txt
+java -jar target/cpws-1.0-SNAPSHOT.jar run hello.txt
+```
+
+The CLI reads a bounded amount of source, submits it to the server, and displays
+the output. A successful script without console output displays
+`Execution succeeded.`. Failures are printed to stderr; the command exits with
+0 on success or 1 for a rejected submission, script failure, or network error.
+
 The server validates source before execution. It reads at most 65,537 body bytes
 to enforce the 64 KiB (65,536 UTF-8 byte) limit, including for chunked requests.
 Validation failures return HTTP 400 or 413 with a serialized failure result;
