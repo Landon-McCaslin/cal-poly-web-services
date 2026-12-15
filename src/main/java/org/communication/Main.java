@@ -3,10 +3,13 @@ package org.communication;
 import org.storage.JdbcFileAccessStore;
 import org.storage.LocalFileRequestHandler;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Minimal server and transfer CLI. Configuration is supplied through environment variables. */
+/** Minimal server, file transfer, and JavaScript CLI. */
 public class Main {
     public static void main(String[] args) throws Exception {
         String command = args.length == 0 ? "server" : args[0];
@@ -28,16 +31,21 @@ public class Main {
             CommunicatorServer server = new CommunicatorServer(bindAddress,
                 Integer.parseInt(env("CPWS_PORT", "8080")), handler, maxFileBytes);
             Runtime.getRuntime().addShutdownHook(new Thread(server::close));
-            System.out.printf("File server listening on %s:%d; storage=%s; authorization=%s%n",
+            System.out.printf("Server listening on %s:%d; storage=%s; authorization=%s%n",
                 bindAddress, server.getPort(), storage.toAbsolutePath(), auth);
-        } else if ((command.equals("upload") || command.equals("download")) && args.length == 3) {
-            String https = env("CPWS_HTTPS", "false");
-            if (!https.equalsIgnoreCase("true") && !https.equalsIgnoreCase("false")) {
-                throw new IllegalArgumentException("CPWS_HTTPS must be true or false");
+        } else if (command.equals("run") && args.length == 2) {
+            int exitCode;
+            try {
+                exitCode = runSnippet(Path.of(args[1]));
+            } catch (IOException | IllegalArgumentException e) {
+                System.err.println("Unable to run JavaScript: " + e.getMessage());
+                exitCode = 1;
             }
-            try (Communicator client = new Communicator(env("CPWS_HOST", "localhost"),
-                    Integer.parseInt(env("CPWS_PORT", "8080")), System.getenv("CPWS_TOKEN"),
-                    Boolean.parseBoolean(https))) {
+            if (exitCode != 0) {
+                System.exit(exitCode);
+            }
+        } else if ((command.equals("upload") || command.equals("download")) && args.length == 3) {
+            try (Communicator client = newClient()) {
                 String filePassword = System.getenv("CPWS_FILE_PASSWORD");
                 if (command.equals("upload")) {
                     client.uploadFile(args[1], args[2], filePassword);
@@ -50,9 +58,48 @@ public class Main {
             }
         } else {
             System.err.println("Usage: java -jar target/cpws-1.0-SNAPSHOT.jar "
-                + "[server | upload <local-path> <remote-path> | download <remote-path> <local-path>]");
+                + "[server | run <local-script> | upload <local-path> <remote-path> | download <remote-path> <local-path>]");
             System.exit(2);
         }
+    }
+
+    private static int runSnippet(Path script) throws IOException, InterruptedException {
+        byte[] bytes;
+        try (InputStream input = Files.newInputStream(script)) {
+            bytes = input.readNBytes(SnippetValidator.MAX_SOURCE_BYTES + 1);
+        }
+        if (bytes.length > SnippetValidator.MAX_SOURCE_BYTES) {
+            System.err.println(SnippetValidator.SIZE_ERROR);
+            return 1;
+        }
+        String source = new String(bytes, StandardCharsets.UTF_8);
+        String error = SnippetValidator.validate(source);
+        if (error != null) {
+            System.err.println(error);
+            return 1;
+        }
+        try (Communicator client = newClient()) {
+            LambdaResult result = client.runLambda(source);
+            if (result.getReturnCode() == GraalLambdaRequestHandler.SUCCESS) {
+                System.out.print(result.getOutput());
+                if (result.getOutput().isEmpty()) {
+                    System.out.println("Execution succeeded.");
+                }
+                return 0;
+            }
+            System.err.println(result.getOutput());
+            return 1;
+        }
+    }
+
+    private static Communicator newClient() {
+        String https = env("CPWS_HTTPS", "false");
+        if (!https.equalsIgnoreCase("true") && !https.equalsIgnoreCase("false")) {
+            throw new IllegalArgumentException("CPWS_HTTPS must be true or false");
+        }
+        return new Communicator(env("CPWS_HOST", "localhost"),
+                Integer.parseInt(env("CPWS_PORT", "8080")), System.getenv("CPWS_TOKEN"),
+                Boolean.parseBoolean(https));
     }
 
     private static String env(String key, String fallback) {
