@@ -1,4 +1,4 @@
-package org.example;
+package org.communication;
 
 /**
  * Simple implementation of `FileRequestHandler` which logs requests.

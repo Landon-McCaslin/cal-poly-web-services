@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Full test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: cpws_test
+          MYSQL_USER: cpws
+          MYSQL_PASSWORD: ci-test-password
+        ports:
+          - '3306/tcp'
+        options: >-
+          --health-cmd="mysql --protocol=TCP -h127.0.0.1 -ucpws -pci-test-password cpws_test -e 'SELECT 1'"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Run Maven verification
+        run: mvn --batch-mode --no-transfer-progress verify
+        env:
+          CPWS_TEST_DB_URL: "jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/cpws_test?sslMode=DISABLED&allowPublicKeyRetrieval=true"
+          CPWS_TEST_DB_USER: cpws
+          CPWS_TEST_DB_PASSWORD: ci-test-password

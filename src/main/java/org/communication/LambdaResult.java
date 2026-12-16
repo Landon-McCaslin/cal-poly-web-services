@@ -1,4 +1,4 @@
-package org.example;
+package org.communication;
 
 import java.security.InvalidParameterException;
 
