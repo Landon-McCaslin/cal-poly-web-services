@@ -105,7 +105,7 @@ final class AssistantToolFactory {
             }
             try {
                 URI target = new URI(https ? "https" : "http", null, host, port, null, null, null);
-                return "Connect to " + target + ". The saved Server-tab token is reused only if the "
+                return "Connect to " + target + ". The configured bearer token is used only if the "
                     + "destination exactly matches the Server tab settings.";
             } catch (URISyntaxException e) {
                 throw new IOException("Server host is invalid.", e);

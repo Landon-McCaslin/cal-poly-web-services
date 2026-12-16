@@ -4,7 +4,6 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -16,7 +15,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 
 /**
- * Provides server endpoint and bearer-token controls and reflects connection state.
+ * Provides server endpoint controls and reflects connection state.
  *
  * @author Marshall Ramsey
  * @version 1.0.0
@@ -27,7 +26,7 @@ public final class ServerPanel extends JPanel implements ServerConnectionListene
     private final JTextField portField = new JTextField(environment("CPWS_PORT", "8080"), 7);
     private final JCheckBox httpsCheckBox = new JCheckBox("Use HTTPS",
         Boolean.parseBoolean(environment("CPWS_HTTPS", "false")));
-    private final JPasswordField bearerTokenField = new JPasswordField(environment("CPWS_TOKEN", ""), 24);
+    private final String bearerToken = System.getenv("CPWS_TOKEN");
     private final JLabel connectionDetailsLabel = new JLabel("Not connected.");
     private final JButton connectButton = new JButton("Connect");
     private final JButton disconnectButton = new JButton("Disconnect");
@@ -35,24 +34,25 @@ public final class ServerPanel extends JPanel implements ServerConnectionListene
     public ServerPanel(Switchboard switchboard) {
         this.switchboard = switchboard;
         JPanel page = GuiSupport.createPage("Server connection",
-            "Connect to a CPWS server and manage session credentials.");
+            "Configure the endpoint for your CPWS server.");
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
 
         GuiSupport.styleInput(hostField);
         GuiSupport.styleInput(portField);
-        GuiSupport.styleInput(bearerTokenField);
         httpsCheckBox.setForeground(GuiSupport.TEXT);
         httpsCheckBox.setOpaque(false);
         addField(form, "Host", hostField, 0);
         addField(form, "Port", portField, 1);
         addField(form, "Transport", httpsCheckBox, 2);
-        addField(form, "Bearer token", bearerTokenField, 3);
 
+        // Aqua leaves buttons with custom borders transparent by default.
+        connectButton.setOpaque(true);
         connectButton.setBackground(GuiSupport.SUCCESS);
         connectButton.setForeground(GuiSupport.BACKGROUND);
         connectButton.setFocusPainted(false);
         connectButton.setBorder(new EmptyBorder(9, 14, 9, 14));
+        disconnectButton.setOpaque(true);
         disconnectButton.setBackground(GuiSupport.PANEL);
         disconnectButton.setForeground(GuiSupport.TEXT);
         disconnectButton.setFocusPainted(false);
@@ -63,16 +63,15 @@ public final class ServerPanel extends JPanel implements ServerConnectionListene
         actions.setOpaque(false);
         actions.add(connectButton);
         actions.add(disconnectButton);
-        addFullRow(form, actions, 4);
+        addFullRow(form, actions, 3);
 
         connectionDetailsLabel.setForeground(GuiSupport.MUTED);
-        addFullRow(form, connectionDetailsLabel, 5);
+        addFullRow(form, connectionDetailsLabel, 4);
 
         connectButton.addActionListener(event -> connectToServer());
         disconnectButton.addActionListener(event -> disconnectFromServer());
         hostField.addActionListener(event -> connectToServer());
         portField.addActionListener(event -> connectToServer());
-        bearerTokenField.addActionListener(event -> connectToServer());
 
         GuiSupport.addPageContent(page, form);
         setLayout(new BorderLayout());
@@ -121,13 +120,12 @@ public final class ServerPanel extends JPanel implements ServerConnectionListene
         }
 
         String result = switchboard.serverConnect(hostField.getText(), port,
-            httpsCheckBox.isSelected(), new String(bearerTokenField.getPassword()));
+            httpsCheckBox.isSelected(), bearerToken);
         showConnectionMessage(result, result.startsWith("Connected to "));
     }
 
     String assistantTokenForTarget(String host, int port, boolean https) {
-        return matchesConfiguredEndpoint(host, port, https)
-            ? new String(bearerTokenField.getPassword()) : null;
+        return matchesConfiguredEndpoint(host, port, https) ? bearerToken : null;
     }
 
     private boolean matchesConfiguredEndpoint(String host, int port, boolean https) {

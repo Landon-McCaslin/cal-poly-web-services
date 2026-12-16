@@ -20,8 +20,7 @@ class AssistantToolExecutorTest {
         String preview = executor.approvalSummary(call);
 
         assertTrue(preview.contains("https://example.test:8443"));
-        assertTrue(preview.contains("without sending a bearer token")
-            || preview.contains("saved Server-tab token"));
+        assertTrue(preview.contains("bearer token is used only if the destination exactly matches the Server tab settings"));
     }
 
     @Test

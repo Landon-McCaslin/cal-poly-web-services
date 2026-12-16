@@ -26,8 +26,6 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.LinkedHashSet;
@@ -41,11 +39,10 @@ import java.util.concurrent.ExecutionException;
  * @author Marshall Ramsey
  * @version 1.0.0
  */
-final class AssistantWindow extends JDialog {
+final class AssistantWindow extends JFrame {
     private static final int MAX_MESSAGE_CHARS = 8000;
     private static final int MAX_TOOL_CALLS_PER_REQUEST = 20;
 
-    private final JFrame owner;
     private final Switchboard switchboard;
     private final ServerPanel serverPanel;
     private final FileWorkspacePanel filesPanel;
@@ -64,17 +61,6 @@ final class AssistantWindow extends JDialog {
     private final JButton connectionButton = new JButton("Connect");
     private final JButton sendButton = new JButton("Send");
     private final Set<String> handledToolCallIds = new LinkedHashSet<>();
-    private final ComponentAdapter ownerMovementListener = new ComponentAdapter() {
-        @Override
-        public void componentMoved(ComponentEvent event) {
-            reposition();
-        }
-
-        @Override
-        public void componentResized(ComponentEvent event) {
-            reposition();
-        }
-    };
 
     private AssistantMqttClient mqttClient;
     private String activeRequestId;
@@ -84,17 +70,15 @@ final class AssistantWindow extends JDialog {
 
     AssistantWindow(JFrame owner, Switchboard switchboard, ServerPanel serverPanel,
                     FileWorkspacePanel filesPanel, TransferHistory transferHistory) {
-        super(owner, "CPWS Assistant", Dialog.ModalityType.MODELESS);
-        this.owner = owner;
+        super("CPWS Assistant");
         this.switchboard = switchboard;
         this.filesPanel = filesPanel;
         this.serverPanel = serverPanel;
         toolExecutor = new AssistantToolExecutor(switchboard, transferHistory);
         buildView();
         setDefaultCloseOperation(HIDE_ON_CLOSE);
-        setSize(460, 560);
         setMinimumSize(new Dimension(360, 420));
-        owner.addComponentListener(ownerMovementListener);
+        positionInitially(owner.getGraphicsConfiguration());
     }
 
     private void buildView() {
@@ -165,6 +149,7 @@ final class AssistantWindow extends JDialog {
     }
 
     private void styleSettings() {
+        connectionButton.setOpaque(true);
         connectionButton.setBackground(GuiSupport.PANEL);
         connectionButton.setForeground(GuiSupport.TEXT);
         connectionButton.setFocusPainted(false);
@@ -180,14 +165,10 @@ final class AssistantWindow extends JDialog {
     }
 
     void showWindow() {
-        reposition();
         setVisible(true);
-        toFront();
-        messageArea.requestFocusInWindow();
     }
 
     void shutdown() {
-        owner.removeComponentListener(ownerMovementListener);
         AssistantMqttClient client = mqttClient;
         mqttClient = null;
         if (client != null) {
@@ -196,11 +177,7 @@ final class AssistantWindow extends JDialog {
         dispose();
     }
 
-    private void reposition() {
-        if (owner == null) {
-            return;
-        }
-        GraphicsConfiguration configuration = owner.getGraphicsConfiguration();
+    private void positionInitially(GraphicsConfiguration configuration) {
         Rectangle bounds = configuration.getBounds();
         Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
         int usableX = bounds.x + insets.left;
@@ -417,13 +394,16 @@ final class AssistantWindow extends JDialog {
         detailsScrollPane.setPreferredSize(new Dimension(430, 210));
         approvalPanel.add(detailsScrollPane, BorderLayout.CENTER);
 
-        int choice = JOptionPane.showConfirmDialog(this, approvalPanel,
-            "Approve assistant action", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        JOptionPane prompt = new JOptionPane(approvalPanel, JOptionPane.WARNING_MESSAGE, JOptionPane.YES_NO_OPTION);
+        JDialog dialog = prompt.createDialog(this, "Approve assistant action");
+        dialog.setModalityType(Dialog.ModalityType.DOCUMENT_MODAL);
+        dialog.setVisible(true);
+        dialog.dispose();
         if (!call.requestId().equals(activeRequestId)) {
             appendMessage("System", "Ignored a stale assistant action.");
             return;
         }
-        if (choice != JOptionPane.YES_OPTION) {
+        if (!Integer.valueOf(JOptionPane.YES_OPTION).equals(prompt.getValue())) {
             reportToolResult(call, "denied", "The user declined this action.");
             return;
         }

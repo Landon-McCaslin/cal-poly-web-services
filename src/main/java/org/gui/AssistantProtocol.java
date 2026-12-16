@@ -96,7 +96,7 @@ final class AssistantProtocol {
 
     private static ArrayNode toolDefinitions() {
         ArrayNode tools = JSON.createArrayNode();
-        tools.add(tool("connect_server", "Connect after approval. The GUI reuses a saved token only for the exact Server-tab endpoint; never provide credentials.",
+        tools.add(tool("connect_server", "Connect after approval. The GUI uses the configured bearer token only for the exact Server-tab endpoint; never provide credentials.",
             properties(property("host", "string"), property("port", "integer"),
                 property("https", "boolean")),
             required("host", "port", "https")));

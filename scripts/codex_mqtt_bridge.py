@@ -17,7 +17,8 @@ from uuid import uuid4
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MQTT_OPTIONS = ["-h", "127.0.0.1", "-p", "1883", "-q", "1"]
+MQTT_PORT = os.environ.get("CPWS_MQTT_PORT") or "1883"
+MQTT_OPTIONS = ["-h", "127.0.0.1", "-p", MQTT_PORT, "-q", "1"]
 REQUEST_TOPIC = os.environ.get("CPWS_MQTT_REQUEST_TOPIC", "cpws/assistant/request")
 REPLY_TOPIC = os.environ.get("CPWS_MQTT_RESPONSE_TOPIC", "cpws/assistant/response")
 RESULT_TOPIC = os.environ.get("CPWS_MQTT_RESULT_TOPIC", "cpws/assistant/tool-result")
@@ -217,7 +218,7 @@ def main():
     inbox = Queue()
     reader = Thread(target=read_packets, args=(subscriber.stdout, inbox), daemon=True)
     reader.start()
-    print(f"Listening at mqtt://127.0.0.1:1883 on {REQUEST_TOPIC}", flush=True)
+    print(f"Listening at mqtt://127.0.0.1:{MQTT_PORT} on {REQUEST_TOPIC}", flush=True)
     try:
         with TemporaryDirectory(prefix="cpws-codex-") as directory:
             schema_path = Path(directory) / "response.json"
@@ -234,7 +235,7 @@ def main():
         reader.join()
         subscriber.stdout.close()
 
-    print("MQTT subscriber exited. Check that Mosquitto is running on port 1883.", file=sys.stderr)
+    print(f"MQTT subscriber exited. Check that Mosquitto is running on port {MQTT_PORT}.", file=sys.stderr)
     return 1
 
 
