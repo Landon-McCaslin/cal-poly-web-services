@@ -317,3 +317,6 @@ Use Java 25 and run `mvn test`. JavaScript unit and real HTTP tests run without
 MySQL. When launching on a class path, include
 `--enable-native-access=ALL-UNNAMED` in the Java VM options; the packaged JAR
 already declares native access in its manifest.
+
+### Design Patterns
+Communication uses a strategy pattern for mocking via the `LambdaRequestHandler` and `FileRequestHandler` interfaces.
