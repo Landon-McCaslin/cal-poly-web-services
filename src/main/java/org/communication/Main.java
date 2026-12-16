@@ -1,5 +1,8 @@
 package org.communication;
 
+import org.gui.GUI;
+import javax.swing.SwingUtilities;
+
 import org.storage.JdbcFileAccessStore;
 import org.storage.LocalFileRequestHandler;
 
@@ -9,11 +12,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Minimal server, file transfer, and JavaScript CLI. */
+/** Minimal server, file transfer, and JavaScript CLI.
+ * Default command opens GUI
+ */
 public class Main {
     public static void main(String[] args) throws Exception {
-        String command = args.length == 0 ? "server" : args[0];
-        if (command.equals("server") && args.length <= 1) {
+        String command = args.length == 0 ? "gui" : args[0];
+        if (command.equals("gui")) {
+            SwingUtilities.invokeAndWait(GUI::new);
+            return;
+        } else if (command.equals("server") && args.length <= 1) {
             JdbcFileAccessStore store = new JdbcFileAccessStore(
                 env("CPWS_DB_URL", "jdbc:mysql://localhost:3306/cpws"),
                 env("CPWS_DB_USER", "cpws"), requiredEnv("CPWS_DB_PASSWORD"));
@@ -58,7 +66,7 @@ public class Main {
             }
         } else {
             System.err.println("Usage: java -jar target/cpws-1.0-SNAPSHOT.jar "
-                + "[server | run <local-script> | upload <local-path> <remote-path> | download <remote-path> <local-path>]");
+                + "[gui | server | run <local-script> | upload <local-path> <remote-path> | download <remote-path> <local-path>]");
             System.exit(2);
         }
     }
