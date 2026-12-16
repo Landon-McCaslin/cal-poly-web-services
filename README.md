@@ -56,7 +56,7 @@ java -jar target/cpws-1.0-SNAPSHOT.jar server
 ```
 
 Maven discovers an installed JDK 25 for compilation, tests, and
-`mvn compile exec:exec`, which starts the server. When running the JAR directly,
+`mvn compile exec:java`, which starts the GUI. When running the JAR directly
 use the Java 25 executable.
 
 Run transfers in another terminal:
@@ -72,7 +72,46 @@ curl --fail --output ./downloaded.txt http://localhost:8080/fileDownload/documen
 
 Downloads overwrite the supplied local file after a successful response; its
 parent directory must already exist. The CLI uses the existing `Communicator`
-and `FileRequestHandler` flow. The separate GUI/TUI remains a placeholder.
+and `FileRequestHandler` flow.
+
+### GUI tutorial
+
+Start the CPWS server using the setup above, then open a second terminal and launch
+the desktop GUI:
+
+```sh
+mvn compile exec:java
+# Or, after packaging:
+java -jar target/cpws-1.0-SNAPSHOT.jar
+```
+
+1. In **Server**, enter the server host and port (defaults: `localhost` and
+  `8080`), choose HTTP or HTTPS, enter a bearer token if required, and select
+  **Connect**. The GUI configures the client; the first request confirms the
+  server is reachable.
+2. In **Files**, enter a relative remote path such as `documents/notes.txt`.
+  Select **Upload** to choose a local file or **Download** to choose a local
+  destination. Confirm replacement when prompted. The GUI transfers one named
+  file at a time; it does not browse remote directories. Leave **File password**
+  blank for plaintext files, or enter the password for an encrypted file.
+3. In **Lambda**, enter JavaScript and select **Run** (or press Ctrl+Enter).
+  For example: `console.log("Hello from CPWS");`. Output and the return code
+  appear in the console. Lambdas run on the connected server in the GraalVM
+  sandbox; source is limited to 64 KiB.
+4. In **History**, select **Refresh** to query the audit log using the
+  `CPWS_DB_*` settings of the GUI process. Recent transfers from the current
+  GUI session are shown separately above the database records.
+5. The **AI assistant** window opens with the GUI. It connects to an MQTT broker
+  and a separate agent bridge; the default broker is `tcp://localhost:1883`.
+  Both must be running, and the bridge must implement the JSON contract in
+  `AssistantProtocol`. The default topics are `cpws/assistant/request`,
+  `cpws/assistant/response`, and `cpws/assistant/tool-result`. Set
+  `CPWS_MQTT_URI`, `CPWS_MQTT_USERNAME`, and `CPWS_MQTT_PASSWORD` before starting
+  the GUI to configure the broker. Remote brokers require `ssl://` or `wss://`.
+  You can type while disconnected, but must connect before sending. The
+  assistant proposes server, file, Lambda, or history actions; review each
+  confirmation and approve or decline it. Broker credentials, bearer tokens,
+  and file passwords are not sent as chat context.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
