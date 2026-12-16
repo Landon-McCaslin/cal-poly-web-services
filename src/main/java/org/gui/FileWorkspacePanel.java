@@ -129,8 +129,8 @@ public final class FileWorkspacePanel extends JPanel implements ServerConnection
         }
         String confirmedPath = remotePath;
         if (JOptionPane.showConfirmDialog(this,
-                "Upload to " + confirmedPath + "? An existing remote file will be replaced.",
-                "Confirm upload", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE)
+                "Upload to " + confirmedPath + "?\nIf a file already exists at that path, this upload will replace it.",
+                "Confirm upload", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE)
                 != JOptionPane.YES_OPTION) {
             return;
         }

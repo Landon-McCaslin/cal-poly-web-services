@@ -13,6 +13,38 @@ encryption, and client-server communications with AI integration.
 - Landon McCaslin
 - Marshall Ramsey
 
+## Run the local stack
+
+Install JDK 25, Maven, Podman, Mosquitto 2.x with its CLI clients, Python 3,
+and the Codex CLI. Sign in once with `codex login` for assistant chat.
+
+| Order | Command | What starts |
+| --- | --- | --- |
+| 1 | `./scripts/start-db.sh` | MySQL in Podman. The script waits until the app user can query the database, then returns. It starts the default Podman machine on macOS if needed. |
+| 2 | `./scripts/start-server.sh` | The HTTP server with file transfers and sandboxed JavaScript Lambdas on port 8080. Wait for `Server listening`. |
+| 3 | `./scripts/start-mqtt.sh` | A loopback-only Mosquitto broker on port 1883. |
+| 4 | `./scripts/start-bridge.sh` | The Codex bridge subscribed to the broker. |
+| 5 | `./scripts/start-gui.sh` | The desktop client with the server and MQTT connection fields prefilled. |
+
+Run steps 2–5 in separate terminals. Click **Connect** in the **Server** tab
+and in the **CPWS Assistant** window. For file transfers, Lambdas, and history
+without chat, start only the database, server, and GUI. To try a Lambda, open
+the **Lambda** tab and run `console.log("Hello from CPWS");`.
+
+Each script loads the same local defaults automatically. The Java launchers
+build the packaged JAR when needed and use JDK 25. Set `CPWS_JAVA_HOME` if
+your JDK 25 is outside the usual Java paths. For a port override, use the same
+`CPWS_PORT` in the server and GUI terminals, or the same `CPWS_MQTT_PORT` in the
+broker, bridge, and GUI terminals. The database defaults to host port 3306
+with the local development credentials in `scripts/local-env.sh`. Set
+`CPWS_DB_PORT` in the database, server, and GUI terminals to use a different
+port for a new database container. You can select a separate container and data
+volume with `CPWS_DB_CONTAINER` and `CPWS_DB_VOLUME`. MySQL initializes the
+configured database and credentials the first time it uses a new volume.
+
+Stop the foreground processes with Ctrl+C or close the GUI. Run
+`podman stop cpws-mysql` to stop MySQL while keeping its named data volume.
+
 ## File transfers
 
 Requires JDK 25, Maven, and MySQL 8.0+. Files are stored on disk. MySQL stores
@@ -25,7 +57,7 @@ Nested paths, binary files, and empty files are supported. Missing files return
 404, denied access returns 403, and oversized files return 413. The Java client
 throws `IOException` for failed transfers and correctly escapes filenames.
 
-### Start a local database with Podman
+### Start a local database with Podman manually
 
 ```sh
 podman machine start
@@ -86,9 +118,9 @@ java -jar target/cpws-1.0-SNAPSHOT.jar
 ```
 
 1. In **Server**, enter the server host and port (defaults: `localhost` and
-  `8080`), choose HTTP or HTTPS, enter a bearer token if required, and select
-  **Connect**. The GUI configures the client; the first request confirms the
-  server is reachable.
+  `8080`), choose HTTP or HTTPS, and select **Connect**. If the server requires
+  a bearer token, set `CPWS_TOKEN` before launching the GUI. The first request
+  confirms the server is reachable.
 2. In **Files**, enter a relative remote path such as `documents/notes.txt`.
   Select **Upload** to choose a local file or **Download** to choose a local
   destination. Confirm replacement when prompted. The GUI transfers one named
@@ -101,15 +133,11 @@ java -jar target/cpws-1.0-SNAPSHOT.jar
 4. In **History**, select **Refresh** to query the audit log using the
   `CPWS_DB_*` settings of the GUI process. Recent transfers from the current
   GUI session are shown separately above the database records.
-5. The **AI assistant** window opens with the GUI. It connects to an MQTT broker
-  and a separate agent bridge. For local Codex chat, start Mosquitto on port
-  1883, sign in with `codex login`, and run this from the repository root:
-
-   ```sh
-   python3 scripts/codex_mqtt_bridge.py
-   ```
-
-   Leave that process running and click **Connect** in the assistant window with
+5. The **AI assistant** opens in a separate window. Click either window to
+  switch focus. The **AI assistant** button shows or hides the assistant window.
+  The assistant connects to an MQTT broker
+  and a separate agent bridge. Start them with `./scripts/start-mqtt.sh`
+  and `./scripts/start-bridge.sh`. Click **Connect** in the assistant window with
    `tcp://localhost:1883` and the default topics. Codex can propose actions using
    the tools advertised by the GUI. Approve an action in the GUI to run it and
    share the result with Codex. For file access logs, the GUI uses its own

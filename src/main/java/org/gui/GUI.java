@@ -64,8 +64,8 @@ public class GUI extends JFrame {
                 assistantWindow.shutdown();
             }
         });
-        setVisible(true);
         assistantWindow.showWindow();
+        setVisible(true);
     }
 
     private JPanel createSidebar() {
