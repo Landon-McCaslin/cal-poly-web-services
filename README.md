@@ -10,6 +10,11 @@ storage, and sandboxed JavaScript Lambdas.
 - Evan Overman
 - Marshal Ramsey
 
+## URLS
+
+- [Release](https://github.com/Landon-McCaslin/cal-poly-web-services/releases/tag/release)
+- [Project](https://github.com/users/Landon-McCaslin/projects/1)
+
 ## Use the desktop client
 
 1. In **Server**, select **Connect**. The local server uses HTTP at
