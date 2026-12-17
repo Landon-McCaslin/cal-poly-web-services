@@ -6,6 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * SnippetValidatorTest
+ *
+ * @author Anay Nagar
+ * @version 1.0.0
+ */
 class SnippetValidatorTest {
     @Test
     void acceptsJavaScriptAtTheSizeLimit() {

@@ -17,6 +17,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(15)
+/**
+ * LambdaIntegrationTest
+ * 
+ * @author Anay Nagar
+ * @version 1.0.0
+ */
 class LambdaIntegrationTest {
     private CommunicatorServer server;
     private Communicator client;

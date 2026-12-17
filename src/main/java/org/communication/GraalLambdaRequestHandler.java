@@ -18,7 +18,10 @@ import org.graalvm.polyglot.SandboxPolicy;
  *
  * <p>Requires the GraalVM JavaScript isolate runtime. When running on the class
  * path, launch Java with {@code --enable-native-access=ALL-UNNAMED}.
- * Isolation is within this process; fatal native crashes are not contained.
+ * Isolation is within this process; fatal native crashes are not contained
+ * 
+ * @author Anay Nagar
+ * @version 1.0.0
  */
 public final class GraalLambdaRequestHandler implements LambdaRequestHandler {
     public static final int SUCCESS = 0;
