@@ -10,7 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 
-/** Client for file transfers and JavaScript execution. */
+/** Client for HTTP communication with server.
+ *
+ * @author Evan Overman
+ * @version 2.0.0
+ */
 public class Communicator implements AutoCloseable {
     private final String peer;
     private final int port;

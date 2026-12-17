@@ -15,7 +15,12 @@ import java.util.HexFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** HTTP transport for file transfers and JavaScript execution. */
+/**
+ * Wrapper over HTTP server to make handling requests easier.
+ * 
+ * @author Evan Overman
+ * @version 2.0.0
+ */
 public class CommunicatorServer implements AutoCloseable {
     public static final long DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
     private final HttpServer server;
