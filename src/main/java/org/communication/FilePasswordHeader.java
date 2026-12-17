@@ -11,7 +11,12 @@ import java.util.List;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Wire format for file passwords, which are separate from bearer credentials. */
+/**
+ * Wire format for file passwords, which are separate from bearer credentials.
+ *
+ * @author Landon McCaslin
+ * @version 1.0.0
+ */
 final class FilePasswordHeader {
     static final String NAME = "X-CPWS-File-Password";
     private static final int MAX_BYTES = 1024;

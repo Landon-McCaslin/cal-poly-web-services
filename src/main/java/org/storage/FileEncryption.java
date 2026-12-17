@@ -21,7 +21,12 @@ import java.util.Arrays;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
 
-/** Versioned encryption metadata travels with the file through an atomic rename. */
+/**
+ * Versioned encryption metadata travels with the file through an atomic rename.
+ *
+ * @author Landon McCaslin
+ * @version 1.0.0
+ */
 final class FileEncryption {
     static final int TAG_BYTES = 16;
     private static final String ATTRIBUTE = "cpws.encryption";
@@ -138,5 +143,13 @@ final class FileEncryption {
         return Files.getFileAttributeView(file, UserDefinedFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
     }
 
+    /**
+     * Pairs the keys for file encryption and password verification.
+     *
+     * @param contents the key used to encrypt file contents
+     * @param access the key used to verify the password
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     private record Keys(SecretKey contents, SecretKey access) {}
 }

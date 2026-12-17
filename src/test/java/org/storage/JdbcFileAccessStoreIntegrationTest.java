@@ -21,7 +21,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** Opt-in tests against a real, existing MySQL database. All test rows use a unique path prefix. */
+/**
+ * Opt-in tests against a real, existing MySQL database. All test rows use a unique path prefix.
+ *
+ * @author Landon McCaslin
+ * @version 1.0.0
+ */
 class JdbcFileAccessStoreIntegrationTest {
     @TempDir
     Path temporaryDirectory;
@@ -160,6 +165,17 @@ class JdbcFileAccessStoreIntegrationTest {
         return new TestDatabase(url, user, password, "cpws-test-" + UUID.randomUUID() + "/", store);
     }
 
+    /**
+     * Provides MySQL test connections and cleans up rows under the test's unique path prefix.
+     *
+     * @param url the JDBC connection URL
+     * @param user the database user
+     * @param password the database password
+     * @param prefix the path prefix for test rows
+     * @param store the access store backed by the test database
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     private record TestDatabase(String url, String user, String password, String prefix, JdbcFileAccessStore store)
             implements AutoCloseable {
         Connection connect() throws SQLException {

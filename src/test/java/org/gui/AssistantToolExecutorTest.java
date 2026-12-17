@@ -7,6 +7,14 @@ import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Tests assistant tool approval summaries and execution behavior.
+ *
+ * Updated by Landon McCaslin to verify the preview describes when the configured bearer token is used.
+ *
+ * @author Marshall Ramsey
+ * @version 1.0.1
+ */
 class AssistantToolExecutorTest {
     @Test
     void connectionPreviewValidatesTargetWithoutExposingCredentials() throws Exception {

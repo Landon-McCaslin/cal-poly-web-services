@@ -1,10 +1,12 @@
 package org.communication;
 
 /**
- * Simple implementation of `FileRequestHandler` which logs requests.
+ * Simple implementation of {@link FileRequestHandler} that logs requests.
+ *
+ * Updated by Landon McCaslin to move the handler into the communication package.
  *
  * @author Evan Overman
- * @version 1.0.0
+ * @version 1.0.1
  */
 public class TestFileRequestHandler implements FileRequestHandler {
     public byte[] handleDownloadRequest(String path) {

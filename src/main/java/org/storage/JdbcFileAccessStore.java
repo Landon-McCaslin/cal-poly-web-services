@@ -13,7 +13,12 @@ import java.sql.Types;
 import java.util.Objects;
 import java.util.Properties;
 
-/** MySQL-backed access permissions and transfer audit records. */
+/**
+ * MySQL-backed access permissions and transfer audit records.
+ *
+ * @author Landon McCaslin
+ * @version 1.0.0
+ */
 public final class JdbcFileAccessStore implements FileAccessStore {
     private final String jdbcUrl;
     private final Properties connectionProperties;

@@ -36,8 +36,10 @@ import java.util.concurrent.ExecutionException;
 /**
  * Displays assistant chat, manages MQTT state, and requests approval for tool actions.
  *
+ * Updated by Landon McCaslin to open the assistant in a separate window and scope approvals to that window.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.0.1
  */
 final class AssistantWindow extends JFrame {
     private static final int MAX_MESSAGE_CHARS = 8000;

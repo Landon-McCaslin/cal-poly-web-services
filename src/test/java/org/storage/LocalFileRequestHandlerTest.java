@@ -13,6 +13,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Tests local file transfers, authorization, auditing, and password-protected storage.
+ *
+ * @author Landon McCaslin
+ * @version 1.1.0
+ */
 class LocalFileRequestHandlerTest {
     @TempDir
     Path temporary;
@@ -254,11 +260,23 @@ class LocalFileRequestHandlerTest {
         assertEquals(status, error.statusCode());
     }
 
+    /**
+     * Represents a file operation that may throw an I/O error.
+     *
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     @FunctionalInterface
     private interface IoAction {
         void run() throws IOException;
     }
 
+    /**
+     * Captures the request and outcome of a file access attempt.
+     *
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     private static final class Entry {
         final String path;
         final String operation;
@@ -273,6 +291,12 @@ class LocalFileRequestHandlerTest {
         }
     }
 
+    /**
+     * Records audit entries and simulates authorization and database outcomes.
+     *
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     private static final class RecordingStore implements FileAccessStore {
         final List<Entry> entries = new ArrayList<>();
         final List<String> authorizedRequests = new ArrayList<>();

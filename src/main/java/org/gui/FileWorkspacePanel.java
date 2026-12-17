@@ -25,8 +25,10 @@ import java.util.concurrent.ExecutionException;
 /**
  * Provides remote file upload and download controls for the active server session.
  *
+ * Updated by Landon McCaslin to clarify the upload confirmation when the remote path already exists.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.0.1
  */
 public final class FileWorkspacePanel extends JPanel implements ServerConnectionListener {
     private final Switchboard switchboard;

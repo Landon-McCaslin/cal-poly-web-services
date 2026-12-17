@@ -2,7 +2,11 @@ package org.communication;
 
 import java.nio.charset.StandardCharsets;
 
-/** Validation for JavaScript source submitted for immediate execution. */
+/** Validation for JavaScript source submitted for immediate execution.
+ * 
+ * @author Anay Nagar
+ * @version 1.0.0
+ */
 public final class SnippetValidator {
     public static final int INVALID_SNIPPET = 4;
     public static final int MAX_SOURCE_BYTES = 64 * 1024;

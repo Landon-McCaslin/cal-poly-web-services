@@ -15,8 +15,10 @@ import java.util.Map;
 /**
  * Creates the allowlisted strategy associated with an assistant tool name.
  *
+ * Updated by Landon McCaslin to clarify when connection approvals use the configured bearer token.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.0.1
  */
 final class AssistantToolFactory {
     private final Map<String, AssistantToolStrategy> tools;
@@ -85,6 +87,14 @@ final class AssistantToolFactory {
         }
     }
 
+    /**
+     * Previews and executes an approved assistant request to connect to a server.
+     *
+     * Updated by Landon McCaslin to clarify the endpoint match required to use the configured bearer token.
+     *
+     * @author Marshall Ramsey
+     * @version 1.0.1
+     */
     private static final class ConnectServerTool extends BaseTool {
         ConnectServerTool(Switchboard switchboard, TransferHistory transferHistory) {
             super(switchboard, transferHistory);
