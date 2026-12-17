@@ -102,16 +102,26 @@ java -jar target/cpws-1.0-SNAPSHOT.jar
   `CPWS_DB_*` settings of the GUI process. Recent transfers from the current
   GUI session are shown separately above the database records.
 5. The **AI assistant** window opens with the GUI. It connects to an MQTT broker
-  and a separate agent bridge; the default broker is `tcp://localhost:1883`.
-  Both must be running, and the bridge must implement the JSON contract in
-  `AssistantProtocol`. The default topics are `cpws/assistant/request`,
-  `cpws/assistant/response`, and `cpws/assistant/tool-result`. Set
-  `CPWS_MQTT_URI`, `CPWS_MQTT_USERNAME`, and `CPWS_MQTT_PASSWORD` before starting
-  the GUI to configure the broker. Remote brokers require `ssl://` or `wss://`.
-  You can type while disconnected, but must connect before sending. The
-  assistant proposes server, file, Lambda, or history actions; review each
-  confirmation and approve or decline it. Broker credentials, bearer tokens,
-  and file passwords are not sent as chat context.
+  and a separate agent bridge. For local Codex chat, start Mosquitto on port
+  1883, sign in with `codex login`, and run this from the repository root:
+
+   ```sh
+   python3 scripts/codex_mqtt_bridge.py
+   ```
+
+   Leave that process running and click **Connect** in the assistant window with
+   `tcp://localhost:1883` and the default topics. Codex can propose actions using
+   the tools advertised by the GUI. Approve an action in the GUI to run it and
+   share the result with Codex. For file access logs, the GUI uses its own
+   `CPWS_DB_*` settings, just as it does for **History → Refresh**.
+
+   Other bridges can implement the JSON contract in `AssistantProtocol`. The
+   default topics are `cpws/assistant/request`, `cpws/assistant/response`, and
+   `cpws/assistant/tool-result`. Set `CPWS_MQTT_URI`, `CPWS_MQTT_USERNAME`, and
+   `CPWS_MQTT_PASSWORD` before starting the GUI to configure the broker. Remote
+   brokers require `ssl://` or `wss://`. If a bridge proposes server, file,
+   Lambda, or history actions, review and approve or decline each one. The GUI
+   keeps broker credentials, bearer tokens, and file passwords out of chat context.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
