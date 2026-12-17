@@ -16,8 +16,10 @@ import java.util.UUID;
  * name, status, and result. Broker credentials and application secrets are not
  * part of these payloads.
  *
+ * Updated by Landon McCaslin to describe when the configured bearer token is used for assistant connections.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.0.1
  */
 final class AssistantProtocol {
     private static final ObjectMapper JSON = new ObjectMapper();

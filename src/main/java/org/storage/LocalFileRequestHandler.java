@@ -16,7 +16,12 @@ import java.sql.SQLException;
 import java.text.Normalizer;
 import java.util.Objects;
 
-/** Stores files under one directory and records every attempt before accessing storage. */
+/**
+ * Stores files under one directory, supports password-based encryption, and audits each transfer attempt.
+ *
+ * @author Landon McCaslin
+ * @version 1.1.0
+ */
 public final class LocalFileRequestHandler implements FileRequestHandler {
     private final Path root;
     private final FileAccessStore accessStore;

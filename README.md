@@ -1,49 +1,53 @@
 # cal-poly-web-services
 
-## About
-
-Recreating basic AWS functionality for a server.
-Expected functionality includes lambdas, storage and retrieval of files,
-encryption, and client-server communications with AI integration.
+CPWS is a desktop client and server for file transfers, password-protected
+storage, and sandboxed JavaScript Lambdas.
 
 ## Team Members
 
 - Anay Nagar
-- Evan Overman
 - Landon McCaslin
-- Marshall Ramsey
+- Evan Overman
+- Marshal Ramsey
 
-## Run the local stack
+## Use the desktop client
 
-Install JDK 25, Maven, Podman, Mosquitto 2.x with its CLI clients, Python 3,
-and the Codex CLI. Sign in once with `codex login` for assistant chat.
+1. In **Server**, select **Connect**. The local server uses HTTP at
+   `127.0.0.1:8080`. If your server requires a bearer token, set `CPWS_TOKEN`
+   before launching the client.
+2. In **Files**, enter a relative remote path such as `documents/example.txt`.
+   Select **Upload** to send a local file or **Download** to save a copy.
+   To download or replace an encrypted file, enter its original **File password**.
+3. In **Lambda**, enter `console.log("Hello from CPWS");` and select **Run**.
+4. In **History**, select **Refresh** to view file transfer activity.
 
-| Order | Command | What starts |
-| --- | --- | --- |
-| 1 | `./scripts/start-db.sh` | MySQL in Podman. The script waits until the app user can query the database, then returns. It starts the default Podman machine on macOS if needed. |
-| 2 | `./scripts/start-server.sh` | The HTTP server with file transfers and sandboxed JavaScript Lambdas on port 8080. Wait for `Server listening`. |
-| 3 | `./scripts/start-mqtt.sh` | A loopback-only Mosquitto broker on port 1883. |
-| 4 | `./scripts/start-bridge.sh` | The Codex bridge subscribed to the broker. |
-| 5 | `./scripts/start-gui.sh` | The desktop client with the server and MQTT connection fields prefilled. |
+## Start the local server and client
 
-Run steps 2–5 in separate terminals. Click **Connect** in the **Server** tab
-and in the **CPWS Assistant** window. For file transfers, Lambdas, and history
-without chat, start only the database, server, and GUI. To try a Lambda, open
-the **Lambda** tab and run `console.log("Hello from CPWS");`.
+Install JDK 25 and Maven, and start Docker Desktop or Docker Engine. From the
+repository root, run each script after the previous one is ready.
 
-Each script loads the same local defaults automatically. The Java launchers
-build the packaged JAR when needed and use JDK 25. Set `CPWS_JAVA_HOME` if
-your JDK 25 is outside the usual Java paths. For a port override, use the same
-`CPWS_PORT` in the server and GUI terminals, or the same `CPWS_MQTT_PORT` in the
-broker, bridge, and GUI terminals. The database defaults to host port 3306
-with the local development credentials in `scripts/local-env.sh`. Set
-`CPWS_DB_PORT` in the database, server, and GUI terminals to use a different
-port for a new database container. You can select a separate container and data
-volume with `CPWS_DB_CONTAINER` and `CPWS_DB_VOLUME`. MySQL initializes the
-configured database and credentials the first time it uses a new volume.
+```sh
+./scripts/start-db.sh      # Wait for MySQL to be ready
+./scripts/start-server.sh  # In a new terminal, wait for Server listening
+./scripts/start-gui.sh     # In another terminal, open the desktop client
+```
 
-Stop the foreground processes with Ctrl+C or close the GUI. Run
-`podman stop cpws-mysql` to stop MySQL while keeping its named data volume.
+The database script starts MySQL in Docker and keeps its data in a named volume.
+Use `docker stop cpws-mysql` to stop MySQL and **Ctrl+C** to stop the server.
+
+### Optional Codex assistant
+
+Install Mosquitto 2.x with its CLI clients, Python 3, and the Codex CLI. In your
+Git checkout, sign in with `codex login`, then run the broker and bridge in
+separate terminals.
+
+```sh
+./scripts/start-mqtt.sh
+./scripts/start-bridge.sh
+```
+
+In **CPWS Assistant**, select **Connect** using the prefilled broker settings.
+The client prompts for approval before running an action proposed by Codex.
 
 ## File transfers
 
@@ -57,41 +61,9 @@ Nested paths, binary files, and empty files are supported. Missing files return
 404, denied access returns 403, and oversized files return 413. The Java client
 throws `IOException` for failed transfers and correctly escapes filenames.
 
-### Start a local database with Podman manually
+### Command-line client
 
-```sh
-podman machine start
-podman run -d --name cpws-mysql \
-  -p 127.0.0.1:3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=local-root-password \
-  -e MYSQL_DATABASE=cpws \
-  -e MYSQL_USER=cpws \
-  -e MYSQL_PASSWORD=local-cpws-password \
-  -v cpws-mysql-data:/var/lib/mysql \
-  docker.io/library/mysql:8.4
-```
-
-These example passwords are for local development. Wait for MySQL to report
-`ready for connections` in `podman logs cpws-mysql`. For an existing MySQL server,
-create a database and application user instead. The application creates its two
-tables on startup using `src/main/resources/db/schema.sql`; the user needs
-`CREATE`, `SELECT`, `INSERT`, and `UPDATE` privileges on the database.
-
-### Build and run
-
-```sh
-mvn package
-export CPWS_DB_URL='jdbc:mysql://localhost:3306/cpws'
-export CPWS_DB_USER=cpws
-export CPWS_DB_PASSWORD=local-cpws-password
-java -jar target/cpws-1.0-SNAPSHOT.jar server
-```
-
-Maven discovers an installed JDK 25 for compilation, tests, and
-`mvn compile exec:java`, which starts the GUI. When running the JAR directly
-use the Java 25 executable.
-
-Run transfers in another terminal:
+With the server running, use Java 25 to run the packaged client from another terminal.
 
 ```sh
 java -jar target/cpws-1.0-SNAPSHOT.jar upload ./example.txt documents/example.txt
@@ -103,66 +75,43 @@ curl --fail --output ./downloaded.txt http://localhost:8080/fileDownload/documen
 ```
 
 Downloads overwrite the supplied local file after a successful response; its
-parent directory must already exist. The CLI uses the existing `Communicator`
-and `FileRequestHandler` flow.
+parent directory must already exist.
 
-### GUI tutorial
+## Configuration
 
-Start the CPWS server using the setup above, then open a second terminal and launch
-the desktop GUI:
+The table shows the shell script defaults. The Java launchers build the JAR
+when needed. Set `CPWS_JAVA_HOME` if the scripts cannot find JDK 25. When
+overriding `CPWS_PORT`, use the same value for the server and client. When
+overriding `CPWS_MQTT_PORT`, use the same value for the broker, bridge, and GUI.
 
-```sh
-mvn compile exec:java
-# Or, after packaging:
-java -jar target/cpws-1.0-SNAPSHOT.jar
-```
+Docker publishes MySQL on `127.0.0.1:3306` by default. Stop any previous local
+MySQL instance before reusing that port. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 
-1. In **Server**, enter the server host and port (defaults: `localhost` and
-  `8080`), choose HTTP or HTTPS, and select **Connect**. If the server requires
-  a bearer token, set `CPWS_TOKEN` before launching the GUI. The first request
-  confirms the server is reachable.
-2. In **Files**, enter a relative remote path such as `documents/notes.txt`.
-  Select **Upload** to choose a local file or **Download** to choose a local
-  destination. Confirm replacement when prompted. The GUI transfers one named
-  file at a time; it does not browse remote directories. Leave **File password**
-  blank for plaintext files, or enter the password for an encrypted file.
-3. In **Lambda**, enter JavaScript and select **Run** (or press Ctrl+Enter).
-  For example: `console.log("Hello from CPWS");`. Output and the return code
-  appear in the console. Lambdas run on the connected server in the GraalVM
-  sandbox; source is limited to 64 KiB.
-4. In **History**, select **Refresh** to query the audit log using the
-  `CPWS_DB_*` settings of the GUI process. Recent transfers from the current
-  GUI session are shown separately above the database records.
-5. The **AI assistant** opens in a separate window. Click either window to
-  switch focus. The **AI assistant** button shows or hides the assistant window.
-  The assistant connects to an MQTT broker
-  and a separate agent bridge. Start them with `./scripts/start-mqtt.sh`
-  and `./scripts/start-bridge.sh`. Click **Connect** in the assistant window with
-   `tcp://localhost:1883` and the default topics. Codex can propose actions using
-   the tools advertised by the GUI. Approve an action in the GUI to run it and
-   share the result with Codex. For file access logs, the GUI uses its own
-   `CPWS_DB_*` settings, just as it does for **History → Refresh**.
+For a separate instance, set
+`CPWS_DB_CONTAINER` and `CPWS_DB_VOLUME` for the database script and use the
+same `CPWS_DB_PORT` for the database, server, and GUI. MySQL initializes the
+configured database and credentials when it first uses a new volume. For an
+existing MySQL server, set `CPWS_DB_URL`, `CPWS_DB_USER`, and `CPWS_DB_PASSWORD`
+for the server and GUI. The database user needs `CREATE`, `SELECT`, `INSERT`,
+and `UPDATE` privileges for schema initialization and file transfers.
 
-   Other bridges can implement the JSON contract in `AssistantProtocol`. The
-   default topics are `cpws/assistant/request`, `cpws/assistant/response`, and
-   `cpws/assistant/tool-result`. Set `CPWS_MQTT_URI`, `CPWS_MQTT_USERNAME`, and
-   `CPWS_MQTT_PASSWORD` before starting the GUI to configure the broker. Remote
-   brokers require `ssl://` or `wss://`. If a bridge proposes server, file,
-   Lambda, or history actions, review and approve or decline each one. The GUI
-   keeps broker credentials, bearer tokens, and file passwords out of chat context.
+Other assistant bridges can implement the contract in `AssistantProtocol`.
+The default topics are `cpws/assistant/request`, `cpws/assistant/response`, and
+`cpws/assistant/tool-result`. Set `CPWS_MQTT_URI`, `CPWS_MQTT_USERNAME`, and
+`CPWS_MQTT_PASSWORD` before starting the GUI to configure a different broker.
+Remote brokers require `ssl://` or `wss://`.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `CPWS_DB_URL` | `jdbc:mysql://localhost:3306/cpws` | Server's database |
+| `CPWS_DB_URL` | `jdbc:mysql://127.0.0.1:3306/cpws` | Database used by the server and GUI history |
 | `CPWS_DB_USER` | `cpws` | Database username |
-| `CPWS_DB_PASSWORD` | Required | Database password |
+| `CPWS_DB_PASSWORD` | `local-cpws-password` | Local development password supplied by the scripts |
 | `CPWS_STORAGE_DIR` | `storage` | Directory containing uploaded files |
-| `CPWS_BIND_ADDRESS` | `localhost` | Server listen address |
-| `CPWS_HOST` | `localhost` | Client's server address |
+| `CPWS_BIND_ADDRESS` | `127.0.0.1` | Server listen address |
+| `CPWS_HOST` | `127.0.0.1` | Client's server address |
 | `CPWS_PORT` | `8080` | Server and client port |
 | `CPWS_MAX_FILE_BYTES` | `10485760` (10 MiB) | Upload and download limit |
 | `CPWS_REQUIRE_AUTH` | `false` | Require per-file permissions |
-| `CPWS_TOKEN` | Unset | Client's bearer token |
 | `CPWS_FILE_PASSWORD` | Unset | Client's password for an encrypted file |
 | `CPWS_HTTPS` | `false` | Connect the client to an HTTPS endpoint |
 
@@ -318,5 +267,29 @@ MySQL. When launching on a class path, include
 `--enable-native-access=ALL-UNNAMED` in the Java VM options; the packaged JAR
 already declares native access in its manifest.
 
-### Design Patterns
-Communication uses a strategy pattern for mocking via the `LambdaRequestHandler` and `FileRequestHandler` interfaces.
+## Team Members
+
+- Anay Nagar
+- Evan Overman
+- Landon McCaslin
+- Marshall Ramsey
+
+## Design patterns
+
+- **Strategy.** `CommunicatorServer` delegates file transfers and JavaScript
+  execution through the injected `FileRequestHandler` and
+  `LambdaRequestHandler` interfaces. The server uses
+  `LocalFileRequestHandler` for filesystem storage and can substitute test
+  handlers for either operation.
+- **Data Access Object.** `FileAccessStore` defines permission and audit
+  operations. `JdbcFileAccessStore` implements those operations in MySQL,
+  while `LocalFileRequestHandler` manages file contents on disk and publishes
+  complete uploads with an atomic rename.
+- **Bearer-token authentication and per-file authorization.**
+  `CommunicatorServer` hashes the bearer token and passes its hash in a
+  `FileRequestContext`. When authorization is enabled, the storage handler
+  requires an explicit grant for the exact path and operation.
+- **Password verification for encrypted files.** `FileEncryption` verifies
+  the file password before downloading or replacing an encrypted file. With
+  bearer-token authorization enabled, the request must also have the matching
+  permission grant.

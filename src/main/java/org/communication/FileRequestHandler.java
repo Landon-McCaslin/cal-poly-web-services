@@ -8,8 +8,10 @@ import java.io.IOException;
 /**
  * Handler for client requests to the server for access to file storage
  *
+ * Updated by Landon McCaslin to pass request identity and optional file passwords to storage handlers.
+ *
  * @author Evan Overman
- * @version 1.0.0
+ * @version 2.1.0
  */
 public interface FileRequestHandler {
     /**

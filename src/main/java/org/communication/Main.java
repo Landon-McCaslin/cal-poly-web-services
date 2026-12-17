@@ -12,8 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Minimal server, file transfer, and JavaScript CLI.
- * Default command opens GUI
+/**
+ * Launches the GUI by default and provides server, file-transfer, and JavaScript commands.
+ *
+ * Updated by Landon McCaslin to configure MySQL-backed file storage and support file-password options.
+ *
+ * @author Evan Overman
+ * @version 2.1.0
  */
 public class Main {
     public static void main(String[] args) throws Exception {

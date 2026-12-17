@@ -23,8 +23,10 @@ import java.awt.event.WindowEvent;
 /**
  * Composes the application window, navigation, tab panels, and shared services.
  *
+ * Updated by Landon McCaslin to show the assistant window before displaying the main window.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.0.1
  */
 public class GUI extends JFrame {
     private final Switchboard switchboard = new Switchboard();

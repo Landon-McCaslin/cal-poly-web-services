@@ -17,8 +17,10 @@ import java.awt.Insets;
 /**
  * Provides server endpoint controls and reflects connection state.
  *
+ * Updated by Landon McCaslin to read the bearer token from {@code CPWS_TOKEN} and fix button rendering on macOS.
+ *
  * @author Marshall Ramsey
- * @version 1.0.0
+ * @version 1.1.0
  */
 public final class ServerPanel extends JPanel implements ServerConnectionListener {
     private final Switchboard switchboard;

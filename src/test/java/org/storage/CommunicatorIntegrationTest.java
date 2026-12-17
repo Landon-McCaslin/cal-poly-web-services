@@ -27,7 +27,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Exercises the existing client and actual HTTP server together, without MySQL. */
+/**
+ * Tests file transfers, including password-protected files, against a real HTTP server without MySQL.
+ *
+ * @author Landon McCaslin
+ * @version 1.1.0
+ */
 @Timeout(10)
 class CommunicatorIntegrationTest {
     @TempDir
@@ -241,6 +246,12 @@ class CommunicatorIntegrationTest {
         return URI.create("http://127.0.0.1:" + server.getPort() + path);
     }
 
+    /**
+     * Records HTTP requests routed to the file handler for assertions.
+     *
+     * @author Landon McCaslin
+     * @version 1.0.0
+     */
     private static final class RecordingHandler implements FileRequestHandler {
         final Map<String, byte[]> files = new ConcurrentHashMap<>();
         final AtomicInteger requests = new AtomicInteger();

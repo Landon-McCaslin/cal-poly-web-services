@@ -10,10 +10,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 
-/** Client for HTTP communication with server.
+/**
+ * Client for HTTP communication with server.
+ *
+ * Updated by Landon McCaslin to support the revised HTTP file transfer API and optional file passwords.
  *
  * @author Evan Overman
- * @version 2.0.0
+ * @version 2.1.0
  */
 public class Communicator implements AutoCloseable {
     private final String peer;
